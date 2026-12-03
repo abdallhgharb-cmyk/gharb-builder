@@ -3,14 +3,14 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 android {
-    namespace = "com.gharb.myapp"
+    namespace = "com.computerlearning.app"
     compileSdk = 34
     defaultConfig {
-        applicationId = "com.gharb.myapp"
+        applicationId = "com.computerlearning.app"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
-        versionName = "1.0.0"
+        versionName = "1.2.0"
     }
     buildTypes {
         release {

@@ -1,4 +1,4 @@
-package com.gharb.myapp
+package com.computerlearning.app
 
 import android.annotation.SuppressLint
 import android.os.Bundle
