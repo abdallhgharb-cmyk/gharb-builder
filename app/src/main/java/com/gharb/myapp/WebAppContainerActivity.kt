@@ -1,4 +1,4 @@
-package com.computelearning.app
+package com.gharb.myapp
 
 import android.annotation.SuppressLint
 import android.os.Bundle
@@ -30,7 +30,7 @@ class WebAppContainerActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
         }
-        val initialUrl = "https://ais-pre-imssija3smr6lbunx5imir-12963819649.europe-west2.run.app/"
+        val initialUrl = "https://ais-dev-imssija3smr6lbunx5imir-12963819649.europe-west2.run.app/"
         if (initialUrl.isNotBlank()) {
             webView.loadUrl(initialUrl)
         } else {
