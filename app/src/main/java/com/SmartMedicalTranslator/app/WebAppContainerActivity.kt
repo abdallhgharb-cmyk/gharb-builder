@@ -1,4 +1,4 @@
-package com.computerlearning.app
+package com.SmartMedicalTranslator.app
 
 import android.annotation.SuppressLint
 import android.os.Bundle
@@ -30,7 +30,7 @@ class WebAppContainerActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
         }
-        val initialUrl = "https://ais-dev-imssija3smr6lbunx5imir-12963819649.europe-west2.run.app/"
+        val initialUrl = "https://ai.studio/apps/5a3c39b9-de72-458b-a9d4-77d28bcbf41e?fullscreenApplet=true"
         if (initialUrl.isNotBlank()) {
             webView.loadUrl(initialUrl)
         } else {
