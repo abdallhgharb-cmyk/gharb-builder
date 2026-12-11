@@ -1,715 +1,1662 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>محوّل ملفات PDF إلى JSON (نظام الدفعات الذكي)</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<style>
-body { font-family: 'Cairo', 'Inter', sans-serif; }
-.code-font { font-family: 'Inter', monospace; }
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.1); border-radius: 8px; }
-::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.5); border-radius: 8px; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منصة الكتاب التفاعلي 3D ومحوّل PDF إلى JSON</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Amiri:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;600;700&display=swap');
+
+    body {
+      font-family: 'Cairo', 'Inter', sans-serif;
+      background-color: #070b14;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    .arabic-page-font {
+      font-family: 'Amiri', 'Cairo', serif;
+    }
+
+    .code-font {
+      font-family: 'Inter', monospace;
+    }
+
+    .book-stage {
+      perspective: 2200px;
+    }
+
+    .page-card-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .page-turn-next {
+      transform: rotateY(-26deg) translateX(-16px) scale(0.97);
+      opacity: 0.75;
+    }
+
+    .page-turn-prev {
+      transform: rotateY(26deg) translateX(16px) scale(0.97);
+      opacity: 0.75;
+    }
+
+    .page-settled {
+      transform: rotateY(0deg) translateX(0px) scale(1);
+      opacity: 1;
+    }
+
+    .draw-path {
+      stroke-dasharray: 1000;
+      stroke-dashoffset: 1000;
+      animation: drawStroke 2.1s ease forwards;
+    }
+
+    .draw-path-delayed {
+      stroke-dasharray: 1000;
+      stroke-dashoffset: 1000;
+      animation: drawStroke 2.3s ease 0.45s forwards;
+    }
+
+    @keyframes drawStroke {
+      to { stroke-dashoffset: 0; }
+    }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
-​<!-- شريط علوي -->
-<header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
-<div class="flex items-center gap-3">
-<div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-<svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
-</svg>
-</div>
-<div>
-<h1 class="text-lg sm:text-xl font-bold text-white">محوّل ملفات PDF إلى JSON</h1>
-<p class="text-xs text-slate-400">معالجة على دفعات (10 صفحات/دفعة) + استخراج الصور + حفظ ومشاركة متوافقة مع أندرويد</p>
-</div>
-</div>
-​<div class="flex items-center gap-2">
-<span id="resumeBadge" class="hidden px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-يوجد تقدم محفوظ جاهز للاستئناف
-</span>
-<button id="clearStorageBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-red-950/60 text-slate-300 hover:text-red-300 border border-slate-700 hover:border-red-800 text-xs font-semibold transition">
-تصفير الذاكرة
-</button>
-</div>
-</div>
-</header>
-​<div id="toastContainer" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
-​<main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-​<!-- العمود الأيمن: الإعدادات والتحكم بالدفعات -->
-<section class="lg:col-span-5 flex flex-col gap-5">
-<div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
-<h2 class="text-base font-bold text-indigo-400 mb-4 flex items-center gap-2">
-<span class="w-2 h-2 rounded-full bg-indigo-400"></span>
-1. بيانات الكتاب ومصدر المحتوى
-</h2>
-​<div class="space-y-4">
-<div>
-<label class="block text-xs font-semibold text-slate-300 mb-1.5">عنوان الكتاب</label>
-<input id="bookTitleInput" type="text" value="الفيزياء التفاعلية وقوانين الحركة" placeholder="أدخل عنوان الكتاب..."
-class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500 transition">
-</div>
-​<div class="grid grid-cols-2 gap-3">
-<div>
-<label class="block text-xs font-semibold text-slate-300 mb-1.5">لغة الكتاب واتجاهه</label>
-<select id="bookLangSelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
-<option value="ar" selected>العربية (RTL)</option>
-<option value="en">English (LTR)</option>
-</select>
-</div>
-<div>
-<label class="block text-xs font-semibold text-slate-300 mb-1.5">حجم الدفعة (صفحات)</label>
-<input id="batchSizeInput" type="number" value="10" min="1" max="50"
-class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
-</div>
-</div>
-​<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center pt-1">
-<div>
-<label class="block text-xs font-semibold text-slate-300 mb-1.5">لون هوية الكتاب</label>
-<input id="inputThemeColor" type="color" value="#d97706"
-class="w-full h-10 rounded-xl bg-slate-950 border border-slate-700 px-1 py-1 cursor-pointer">
-</div>
-<label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-5">
-<input id="chkExtractImages" type="checkbox" checked class="accent-indigo-500 w-4 h-4 rounded">
-<span>تضمين معاينة بصرية للصفحات</span>
-</label>
-</div>
-​<div class="pt-1">
-<label class="block text-xs font-semibold text-slate-300 mb-1.5">رفع ملف الكتاب (PDF)</label>
-<label for="pdfFileInput" class="flex flex-col items-center justify-center w-full p-5 border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-2xl bg-slate-950/70 hover:bg-slate-950 cursor-pointer transition group">
-<svg class="w-8 h-8 text-slate-400 group-hover:text-indigo-400 mb-2 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
-</svg>
-<span id="fileNameLabel" class="text-xs font-semibold text-slate-300 group-hover:text-white text-center">اضغط لاختيار ملف PDF من جهازك</span>
-<span class="text-[11px] text-slate-500 mt-1">أو استخدم زر "تحميل كتاب تجريبي" بالأسفل للاختبار الفوري</span>
-<input id="pdfFileInput" type="file" accept="application/pdf" class="hidden">
-</label>
-</div>
-​<div class="flex flex-wrap gap-2 pt-1">
-<button id="loadDemoBookBtn" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 text-xs font-bold transition">
-تحميل كتاب تجريبي (25 صفحة)
-</button>
-</div>
-</div>
-</div>
-​<!-- بطاقة التحكم بالمعالجة والدفعات -->
-<div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
-<h2 class="text-base font-bold text-emerald-400 mb-4 flex items-center gap-2">
-<span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-2. محرك الدفعات التلقائي والاستئناف
-</h2>
-​<div class="mb-4">
-<div class="flex justify-between text-xs mb-1.5">
-<span id="progressStatusText" class="text-slate-300 font-semibold">بانتظار تحميل الكتاب...</span>
-<span id="progressPercentText" class="text-indigo-400 font-bold">0%</span>
-</div>
-<div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
-<div id="progressBarFill" class="h-full bg-gradient-to-l from-indigo-500 via-purple-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
-</div>
-</div>
-​<div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-4">
-<button id="startProcessBtn" disabled class="py-3 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/20 transition cursor-pointer disabled:cursor-not-allowed">
-بدء / استئناف
-</button>
-<button id="pauseProcessBtn" disabled class="py-3 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed">
-إيقاف مؤقت
-</button>
-<button id="mergeNowBtn" disabled class="col-span-2 sm:col-span-1 py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed">
-دمج النهائي
-</button>
-</div>
-​<div>
-<div class="flex items-center justify-between mb-2">
-<span class="text-xs font-semibold text-slate-400">حالة الدفعات (اضغط "حفظ" بجانب أي دفعة لتنزيلها):</span>
-<span id="batchesSummaryCount" class="text-xs text-slate-400">0 / 0</span>
-</div>
-<div id="batchesListContainer" class="max-h-60 overflow-y-auto space-y-2 pr-1">
-<div class="text-center py-6 text-xs text-slate-500 bg-slate-950/60 rounded-xl border border-slate-800/80">
-ستظهر هنا الدفعات تباعاً عند تحميل الكتاب
-</div>
-</div>
-</div>
-</div>
-</section>
-​<!-- العمود الأيسر: معاينة JSON النهائي المرتب والتصدير -->
-<section class="lg:col-span-7 flex flex-col gap-5">
-<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
-<p class="text-[11px] text-slate-400">إجمالي الصفحات</p>
-<p id="statTotalPages" class="text-xl font-extrabold text-white mt-0.5">0</p>
-</div>
-<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
-<p class="text-[11px] text-slate-400">الصفحات المنجزة</p>
-<p id="statDonePages" class="text-xl font-extrabold text-emerald-400 mt-0.5">0</p>
-</div>
-<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
-<p class="text-[11px] text-slate-400">قوانين / قواعد مكتشفة</p>
-<p id="statLawsCount" class="text-xl font-extrabold text-amber-400 mt-0.5">0</p>
-</div>
-<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
-<p class="text-[11px] text-slate-400">مواضع رسوم/فيديو مقترحة</p>
-<p id="statVisualsCount" class="text-xl font-extrabold text-purple-400 mt-0.5">0</p>
-</div>
-</div>
-​<!-- نافذة كود JSON النهائي -->
-<div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex-1 flex flex-col">
-<div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-<div>
-<h2 class="text-base font-bold text-white">ملف JSON الموحّد الناتج من الـ PDF</h2>
-<p class="text-xs text-slate-400">متوافق مع متصفح Chrome و WebView في أندرويد</p>
-</div>
-<div class="flex flex-wrap items-center gap-2">
-<button id="copyJsonBtn" disabled class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold text-slate-200 border border-slate-700 transition">
-نسخ JSON
-</button>
-<button id="shareJsonBtn" disabled class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-xs font-bold text-white shadow-md transition">
-حفظ / مشاركة للجوال
-</button>
-<button id="downloadJsonBtn" disabled class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-bold text-white shadow-md transition">
-تحميل book_final.json
-</button>
-</div>
-</div>
-​<!-- تنبيه مهم لمستخدمي الجوال -->
-<div id="downloadFeedbackBanner" class="mb-3 p-3.5 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-100 text-xs space-y-1.5">
-<div class="flex flex-wrap items-center justify-between gap-2 font-bold text-amber-300">
-<span id="downloadFeedbackText">ملاحظة مهمة للتنزيل على الجوال:</span>
-<span id="downloadFeedbackMeta" class="font-mono text-[11px]"></span>
-</div>
-<p class="text-[11px] text-amber-200/90 leading-relaxed">
-إذا فتحت هذا الملف عبر <strong>عارض HTML</strong> في مدير الملفات فلن يظهر التنزيل؛ افتحه في <strong>متصفح Chrome</strong> مباشرة، أو اضغط زر <strong>"نسخ JSON"</strong> ثم الصقه في محرك الكتاب 3D مباشرة دون حاجة لملف.
-</p>
-</div>
-​<div class="relative flex-1 min-h-[380px] bg-slate-950 border border-slate-800 rounded-xl overflow-hidden flex flex-col">
-<div class="flex items-center justify-between px-4 py-2 bg-slate-900/80 border-b border-slate-800 text-[11px] text-slate-400">
-<span>book_final.json</span>
-<span id="jsonSizeBadge">0 KB</span>
-</div>
-<textarea id="jsonOutputArea" readonly dir="ltr" class="code-font w-full flex-1 p-4 bg-transparent text-xs text-emerald-300 focus:outline-none resize-none leading-relaxed" placeholder="// سيظهر هنا ملف JSON النهائي بعد اكتمال الدفعات أو الضغط على دمج النهائي..."></textarea>
-</div>
-</div>
-</section>
-​</main>
-​<script>
-if (window.pdfjsLib) {
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-}
-​const STORAGE_KEY = 'interactive_3d_book_converter_state_v1';
-​const state = {
-pdfDoc: null,
-demoPages: null,
-totalPages: 0,
-batchSize: 10,
-batches: [],
-isRunning: false,
-isPaused: false,
-finalJsonString: ''
-};
-​const el = {
-bookTitleInput: document.getElementById('bookTitleInput'),
-bookLangSelect: document.getElementById('bookLangSelect'),
-batchSizeInput: document.getElementById('batchSizeInput'),
-inputThemeColor: document.getElementById('inputThemeColor'),
-chkExtractImages: document.getElementById('chkExtractImages'),
-pdfFileInput: document.getElementById('pdfFileInput'),
-fileNameLabel: document.getElementById('fileNameLabel'),
-loadDemoBookBtn: document.getElementById('loadDemoBookBtn'),
-startProcessBtn: document.getElementById('startProcessBtn'),
-pauseProcessBtn: document.getElementById('pauseProcessBtn'),
-mergeNowBtn: document.getElementById('mergeNowBtn'),
-progressStatusText: document.getElementById('progressStatusText'),
-progressPercentText: document.getElementById('progressPercentText'),
-progressBarFill: document.getElementById('progressBarFill'),
-batchesSummaryCount: document.getElementById('batchesSummaryCount'),
-batchesListContainer: document.getElementById('batchesListContainer'),
-statTotalPages: document.getElementById('statTotalPages'),
-statDonePages: document.getElementById('statDonePages'),
-statLawsCount: document.getElementById('statLawsCount'),
-statVisualsCount: document.getElementById('statVisualsCount'),
-jsonOutputArea: document.getElementById('jsonOutputArea'),
-jsonSizeBadge: document.getElementById('jsonSizeBadge'),
-copyJsonBtn: document.getElementById('copyJsonBtn'),
-shareJsonBtn: document.getElementById('shareJsonBtn'),
-downloadJsonBtn: document.getElementById('downloadJsonBtn'),
-downloadFeedbackBanner: document.getElementById('downloadFeedbackBanner'),
-downloadFeedbackText: document.getElementById('downloadFeedbackText'),
-downloadFeedbackMeta: document.getElementById('downloadFeedbackMeta'),
-resumeBadge: document.getElementById('resumeBadge'),
-clearStorageBtn: document.getElementById('clearStorageBtn'),
-toastContainer: document.getElementById('toastContainer')
-};
-​function showToast(message, type = 'info') {
-const colors = {
-info: 'bg-slate-800 border-indigo-500/50 text-slate-100',
-success: 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200',
-warning: 'bg-amber-950/90 border-amber-500/60 text-amber-200',
-error: 'bg-red-950/90 border-red-500/60 text-red-200'
-};
-const toast = document.createElement('div');
-toast.className = pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold transition-all duration-300 ${colors[type] || colors.info};
-toast.textContent = message;
-el.toastContainer.appendChild(toast);
-setTimeout(() => {
-toast.style.opacity = '0';
-setTimeout(() => toast.remove(), 300);
-}, 3500);
-}
-​function triggerAndroidCompatibleDownload(contentString, fileName) {
-const blob = new Blob([contentString], { type: 'application/json;charset=utf-8' });
-const a = document.createElement('a');
-a.style.display = 'none';
-a.download = fileName;
-​// استخدام data: URL للملفات حتى ~1.5MB لأنه مدعوم في Android WebView DownloadListener بخلاف blob:
-if (blob.size <= 1.5 * 1024 * 1024) {
-a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(contentString);
-document.body.appendChild(a);
-a.click();
-a.remove();
-} else {
-const url = URL.createObjectURL(blob);
-a.href = url;
-document.body.appendChild(a);
-a.click();
-a.remove();
-setTimeout(() => URL.revokeObjectURL(url), 2500);
-}
-return blob;
-}
-​async function shareJsonFileOnMobile(contentString, fileName) {
-const blob = new Blob([contentString], { type: 'application/json' });
-const file = new File([blob], fileName, { type: 'application/json' });
-​if (navigator.canShare && navigator.canShare({ files: [file] })) {
-try {
-await navigator.share({
-files: [file],
-title: fileName,
-text: 'ملف JSON الناتج من تحويل الكتاب'
-});
-showToast('تم فتح قائمة المشاركة لحفظ الملف في جهازك!', 'success');
-return;
-} catch (err) {
-if (err && err.name === 'AbortError') return;
-}
-}
-​triggerAndroidCompatibleDownload(contentString, fileName);
-showToast('إذا كنت داخل عارض HTML ولا يدعم التنزيل، افتح الصفحة في Chrome أو استخدم زر "نسخ JSON".', 'warning');
-}
-​function analyzePageContent(pageNumber, rawText, currentChapter) {
-const lines = rawText
-.split(/\r?\n/)
-.map(l => l.trim())
-.filter(l => l.length > 0);
-​let detectedChapter = currentChapter || 'الفصل الأول';
-const chapterLine = lines.find(l => /^(الفصل|الباب|الوحدة|Chapter)\s+/i.test(l));
-if (chapterLine) detectedChapter = chapterLine;
-​const title = lines.length > 0 ? lines[0].slice(0, 90) : صفحة ${pageNumber};
-const bodyLines = lines.length > 1 ? lines.slice(1) : lines;
-​const blocks = [];
-let simCounter = 1;
-let hasVisualSuggestion = false;
-​const lawRegex = /(قانون|قاعدة|معادلة|صيغة|مبدأ|Law|Formula|Equation|=)/i;
-const visualRegex = /(شكل|رسم|مخطط|تجربة|حركة|انظر|توضيح|منحنى|دائرة|Figure|Diagram|Graph|Experiment)/i;
-​if (bodyLines.length === 0) {
-blocks.push({
-type: 'paragraph',
-content: 'صفحة تحتوي على عناصر بصرية أو مسافة فاصلة.'
-});
-} else {
-bodyLines.forEach((line) => {
-if (lawRegex.test(line) && line.length < 220) {
-const simId = sim_p${String(pageNumber).padStart(2, '0')}_${String(simCounter++).padStart(2, '0')};
-blocks.push({
-type: 'law',
-label: 'قانون / قاعدة تفاعلية',
-formula: line,
-explanation: 'يُعرض هذا القانون مع إمكانية تشغيل محاكاة بصرية توضح العلاقة بين عناصره.',
-simulation_id: simId
-});
-hasVisualSuggestion = true;
-} else {
-blocks.push({
-type: 'paragraph',
-content: line
-});
-}
-​if (!hasVisualSuggestion && visualRegex.test(line)) {
-hasVisualSuggestion = true;
-blocks.push({
-type: 'drawing_or_video',
-mode: 'animated_drawing',
-caption: محاكاة بصرية مقترحة: ${line.slice(0, 75)},
-asset_ref: assets/p${String(pageNumber).padStart(3, '0')}_anim.json
-});
-}
-});
-}
-​if (!hasVisualSuggestion && pageNumber % 3 === 1) {
-blocks.push({
-type: 'drawing_or_video',
-mode: 'animated_drawing',
-caption: رسم تخطيطي متحرك يلخص فكرة الصفحة (${title}),
-asset_ref: assets/p${String(pageNumber).padStart(3, '0')}_summary_anim.json
-});
-}
-​return {
-chapter: detectedChapter,
-pageObj: {
-page_number: pageNumber,
-chapter: detectedChapter,
-title: title,
-animation_config: {
-text_typing_speed_ms: 25,
-draw_svg_step_by_step: true
-},
-blocks: blocks
-}
-};
-}
-​async function buildPageVisualPreviewBlock(pageNumber) {
-if (!state.pdfDoc || !el.chkExtractImages?.checked) return null;
-try {
-const page = await state.pdfDoc.getPage(pageNumber);
-const viewport = page.getViewport({ scale: 0.75 });
-const canvas = document.createElement('canvas');
-canvas.width = Math.max(1, Math.floor(viewport.width));
-canvas.height = Math.max(1, Math.floor(viewport.height));
-const ctx = canvas.getContext('2d');
-await page.render({ canvasContext: ctx, viewport }).promise;
-const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
-return {
-type: 'drawing_or_video',
-mode: 'animated_drawing',
-caption: معاينة بصرية للصفحة ${pageNumber},
-asset_ref: assets/p${String(pageNumber).padStart(3, '0')}_preview.jpg,
-image_data_url: dataUrl
-};
-} catch (_) {
-return null;
-}
-}
-​function initializeBatches(totalPages, savedBatches = null) {
-const batchSize = Math.max(1, parseInt(el.batchSizeInput.value, 10) || 10);
-state.batchSize = batchSize;
-state.totalPages = totalPages;
-​const totalBatchesCount = Math.ceil(totalPages / batchSize);
-const batches = [];
-​for (let i = 0; i < totalBatchesCount; i++) {
-const startPage = i * batchSize + 1;
-const endPage = Math.min((i + 1) * batchSize, totalPages);
-​const existing = savedBatches
-? savedBatches.find(b => b.startPage === startPage && b.endPage === endPage && b.status === 'done')
-: null;
-​batches.push(existing || {
-index: i + 1,
-startPage,
-endPage,
-status: 'pending',
-pages: []
-});
-}
-​state.batches = batches;
-renderBatchesUI();
-updateStatsAndProgress();
-el.startProcessBtn.disabled = false;
-el.mergeNowBtn.disabled = false;
-}
-​function renderBatchesUI() {
-if (!state.batches.length) return;
-el.batchesListContainer.innerHTML = '';
-​state.batches.forEach(batch => {
-const statusConfig = {
-pending: { badge: 'بانتظار المعالجة', cls: 'bg-slate-800 text-slate-400 border-slate-700' },
-processing: { badge: 'جاري التحويل...', cls: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/50 animate-pulse' },
-done: { badge: 'مكتملة', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' }
-}[batch.status];
-​const row = document.createElement('div');
-row.className = 'flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800/90 text-xs';
-​const leftSide = document.createElement('div');
-leftSide.className = 'flex items-center gap-2.5';
-leftSide.innerHTML = <span class="w-6 h-6 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center font-bold text-slate-300">${batch.index}</span> <div> <p class="font-bold text-slate-200">الدفعة #${batch.index}</p> <p class="text-[11px] text-slate-500">الصفحات من ${batch.startPage} إلى ${batch.endPage}</p> </div>;
-​const rightSide = document.createElement('div');
-rightSide.className = 'flex items-center gap-1.5';
-​const badge = document.createElement('span');
-badge.className = px-2 py-1 rounded-lg border text-[11px] font-semibold ${statusConfig.cls};
-badge.textContent = statusConfig.badge;
-rightSide.appendChild(badge);
-​if (batch.status === 'done') {
-const saveBatchBtn = document.createElement('button');
-saveBatchBtn.type = 'button';
-saveBatchBtn.className = 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold cursor-pointer';
-saveBatchBtn.textContent = 'حفظ JSON';
-saveBatchBtn.addEventListener('click', () => {
-const batchFileName = batch_${String(batch.index).padStart(3, '0')}_p${batch.startPage}_${batch.endPage}.json;
-const content = JSON.stringify(batch, null, 2);
-shareJsonFileOnMobile(content, batchFileName);
-});
-rightSide.appendChild(saveBatchBtn);
-}
-​row.appendChild(leftSide);
-row.appendChild(rightSide);
-el.batchesListContainer.appendChild(row);
-});
-}
-​function updateStatsAndProgress() {
-const doneBatches = state.batches.filter(b => b.status === 'done');
-let donePagesCount = 0;
-let lawsCount = 0;
-let visualsCount = 0;
-​doneBatches.forEach(b => {
-donePagesCount += b.pages.length;
-b.pages.forEach(p => {
-p.blocks.forEach(blk => {
-if (blk.type === 'law') lawsCount++;
-if (blk.type === 'drawing_or_video') visualsCount++;
-});
-});
-});
-​const percent = state.totalPages > 0 ? Math.round((donePagesCount / state.totalPages) * 100) : 0;
-​el.statTotalPages.textContent = state.totalPages;
-el.statDonePages.textContent = donePagesCount;
-el.statLawsCount.textContent = lawsCount;
-el.statVisualsCount.textContent = visualsCount;
-​el.progressPercentText.textContent = ${percent}%;
-el.progressBarFill.style.width = ${percent}%;
-el.batchesSummaryCount.textContent = ${doneBatches.length} / ${state.batches.length} دفعات;
-​if (donePagesCount === state.totalPages && state.totalPages > 0) {
-el.progressStatusText.textContent = 'اكتملت جميع الدفعات وتم الدمج النهائي بنجاح!';
-} else if (state.isRunning) {
-el.progressStatusText.textContent = 'جاري معالجة الدفعات تلقائياً...';
-} else if (donePagesCount > 0) {
-el.progressStatusText.textContent = متوقف مؤقتاً عند الصفحة ${donePagesCount} من ${state.totalPages};
-} else if (state.totalPages > 0) {
-el.progressStatusText.textContent = 'الكتاب جاهز للبدء بالدفعة الأولى';
-}
-}
-​function saveProgressToStorage() {
-try {
-const payload = {
-bookTitle: el.bookTitleInput.value,
-language: el.bookLangSelect.value,
-batchSize: state.batchSize,
-totalPages: state.totalPages,
-batches: state.batches
-};
-localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-} catch (_) {}
-}
-​async function extractSinglePageText(pageNumber) {
-if (state.pdfDoc) {
-const page = await state.pdfDoc.getPage(pageNumber);
-const textContent = await page.getTextContent();
-return textContent.items.map(item => item.str).join(' ');
-} else if (state.demoPages && state.demoPages[pageNumber - 1]) {
-return state.demoPages[pageNumber - 1];
-}
-return صفحة ${pageNumber}\nمحتوى نصي تجريبي للصفحة رقم ${pageNumber}.;
-}
-​async function runBatchQueue() {
-if (state.isRunning) return;
-state.isRunning = true;
-state.isPaused = false;
-​el.startProcessBtn.disabled = true;
-el.pauseProcessBtn.disabled = false;
-​let lastChapter = 'الفصل الأول';
-​for (let i = 0; i < state.batches.length; i++) {
-if (state.isPaused) {
-showToast('تم إيقاف المعالجة مؤقتاً وحفظ التقدم للاستئناف لاحقاً.', 'warning');
-break;
-}
-​const batch = state.batches[i];
-if (batch.status === 'done') {
-if (batch.pages.length > 0) {
-lastChapter = batch.pages[batch.pages.length - 1].chapter || lastChapter;
-}
-continue;
-}
-​batch.status = 'processing';
-renderBatchesUI();
-updateStatsAndProgress();
-​const processedPages = [];
-for (let p = batch.startPage; p <= batch.endPage; p++) {
-const rawText = await extractSinglePageText(p);
-const analyzed = analyzePageContent(p, rawText, lastChapter);
-lastChapter = analyzed.chapter;
-const previewBlock = await buildPageVisualPreviewBlock(p);
-if (previewBlock) {
-analyzed.pageObj.blocks.push(previewBlock);
-}
-processedPages.push(analyzed.pageObj);
-}
-​await new Promise(res => setTimeout(res, 250));
-​batch.pages = processedPages;
-batch.status = 'done';
-​saveProgressToStorage();
-renderBatchesUI();
-updateStatsAndProgress();
-}
-​state.isRunning = false;
-el.pauseProcessBtn.disabled = true;
-​const allDone = state.batches.every(b => b.status === 'done');
-el.startProcessBtn.disabled = allDone;
-​if (allDone) {
-mergeAllBatchesToJson();
-showToast('اكتمل تحويل الكتاب بالكامل وتجميعه في ملف JSON واحد مرتب!', 'success');
-}
-}
-​function mergeAllBatchesToJson() {
-const allPages = [];
-state.batches.forEach(batch => {
-if (batch.pages && batch.pages.length > 0) {
-allPages.push(...batch.pages);
-}
-});
-​allPages.sort((a, b) => a.page_number - b.page_number);
-​const lang = el.bookLangSelect.value;
-const finalBookObject = {
-book_meta: {
-title: el.bookTitleInput.value.trim() || 'كتاب تفاعلي بدون عنوان',
-language: lang,
-direction: lang === 'ar' ? 'rtl' : 'ltr',
-theme_color: el.inputThemeColor?.value || '#d97706',
-total_pages: state.totalPages,
-batch_size: state.batchSize
-},
-pages: allPages
-};
-​const jsonStr = JSON.stringify(finalBookObject, null, 2);
-state.finalJsonString = jsonStr;
-el.jsonOutputArea.value = jsonStr;
-​const kbSize = (new Blob([jsonStr]).size / 1024).toFixed(1);
-el.jsonSizeBadge.textContent = ${kbSize} KB;
-​const disabled = allPages.length === 0;
-el.copyJsonBtn.disabled = disabled;
-el.shareJsonBtn.disabled = disabled;
-el.downloadJsonBtn.disabled = disabled;
-}
-​function generateDemoBookPages() {
-const pages = [];
-for (let i = 1; i <= 25; i++) {
-const chapterNum = i <= 10 ? 'الفصل الأول: أساسيات الحركة والقوى' : (i <= 20 ? 'الفصل الثاني: الطاقة والشغل' : 'الفصل الثالث: الموجات والضوء');
-let content = ${chapterNum}\n;
-content += الدرس ${i}: مفاهيم وتطبيقات عملية في الفيزياء التفاعلية\n;
-content += توضح هذه الصفحة كيف تتفاعل الأجسام مع القوى المؤثرة عليها في الفضاء ثلاثي الأبعاد خطوة بخطوة.\n;
-if (i % 2 === 1) content += قانون نيوتن للحركة رقم (${i}): القوة المحصلة = الكتلة × التسارع (F = m × a)\n;
-if (i % 3 === 0) content += شكل توضيحي (${i}): رسم بياني يوضح تغير السرعة مع الزمن أثناء السقوط الحر.\n;
-pages.push(content);
-}
-return pages;
-}
-​el.pdfFileInput.addEventListener('change', async (e) => {
-const file = e.target.files[0];
-if (!file) return;
-​try {
-el.fileNameLabel.textContent = جاري قراءة: ${file.name}...;
-const arrayBuffer = await file.arrayBuffer();
-const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-​state.pdfDoc = pdf;
-state.demoPages = null;
-el.fileNameLabel.textContent = ${file.name} (${pdf.numPages} صفحة);
-​if (!el.bookTitleInput.value || el.bookTitleInput.value === 'الفيزياء التفاعلية وقوانين الحركة') {
-el.bookTitleInput.value = file.name.replace(/.pdf$/i, '');
-}
-​const savedRaw = localStorage.getItem(STORAGE_KEY);
-let savedBatches = null;
-if (savedRaw) {
-const parsed = JSON.parse(savedRaw);
-if (parsed.totalPages === pdf.numPages && parsed.batchSize === (parseInt(el.batchSizeInput.value, 10) || 10)) {
-savedBatches = parsed.batches;
-showToast('تم العثور على دفعات محفوظة لهذا الكتاب، يمكنك الاستئناف فوراً!', 'info');
-}
-}
-​initializeBatches(pdf.numPages, savedBatches);
-showToast(تم تحميل الملف بنجاح (${pdf.numPages} صفحة). اضغط بدء لتشغيل الدفعات., 'success');
-} catch (error) {
-el.fileNameLabel.textContent = 'حدث خطأ أثناء قراءة ملف PDF';
-showToast('تعذر قراءة ملف PDF. تأكد من أن الملف صالح وغير محمي بكلمة مرور.', 'error');
-}
-});
-​el.loadDemoBookBtn.addEventListener('click', () => {
-state.pdfDoc = null;
-state.demoPages = generateDemoBookPages();
-el.fileNameLabel.textContent = 'تم تحميل الكتاب التجريبي (25 صفحة - 3 دفعات)';
-el.bookTitleInput.value = 'الفيزياء التفاعلية وقوانين الحركة';
-initializeBatches(state.demoPages.length);
-showToast('تم تجهيز 25 صفحة تجريبية مقسمة إلى 3 دفعات (10 + 10 + 5).', 'info');
-});
-​el.startProcessBtn.addEventListener('click', () => runBatchQueue());
-el.pauseProcessBtn.addEventListener('click', () => {
-state.isPaused = true;
-el.pauseProcessBtn.disabled = true;
-});
-el.mergeNowBtn.addEventListener('click', () => {
-mergeAllBatchesToJson();
-showToast('تم تجميع الدفعات المنجزة حالياً في ملف JSON واحد.', 'success');
-});
-​el.copyJsonBtn.addEventListener('click', async () => {
-if (!state.finalJsonString) return;
-try {
-await navigator.clipboard.writeText(state.finalJsonString);
-} catch (_) {
-el.jsonOutputArea.select();
-document.execCommand('copy');
-}
-showToast('تم نسخ كود JSON بالكامل! الصقه مباشرة في محرك الكتاب 3D.', 'success');
-});
-​el.shareJsonBtn.addEventListener('click', () => {
-if (!state.finalJsonString) return;
-shareJsonFileOnMobile(state.finalJsonString, 'book_final.json');
-});
-​el.downloadJsonBtn.addEventListener('click', () => {
-if (!state.finalJsonString) return;
-const fileName = 'book_final.json';
-const blob = triggerAndroidCompatibleDownload(state.finalJsonString, fileName);
-const kbSize = (blob.size / 1024).toFixed(1);
-const timeNow = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-​el.downloadJsonBtn.textContent = 'تم إرسال الملف ✓';
-el.downloadJsonBtn.classList.remove('bg-indigo-600', 'hover:bg-indigo-500');
-el.downloadJsonBtn.classList.add('bg-emerald-600', 'hover:bg-emerald-500');
-​el.downloadFeedbackText.textContent = تم إرسال (${fileName}) للتنزيل:;
-el.downloadFeedbackMeta.textContent = ${kbSize} KB • ${timeNow};
-​setTimeout(() => {
-el.downloadJsonBtn.textContent = 'تحميل book_final.json';
-el.downloadJsonBtn.classList.remove('bg-emerald-600', 'hover:bg-emerald-500');
-el.downloadJsonBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-500');
-}, 2500);
-});
-​el.clearStorageBtn.addEventListener('click', () => {
-localStorage.removeItem(STORAGE_KEY);
-el.resumeBadge.classList.add('hidden');
-state.batches = [];
-state.totalPages = 0;
-state.finalJsonString = '';
-el.jsonOutputArea.value = '';
-el.batchesListContainer.innerHTML = '<div class="text-center py-6 text-xs text-slate-500 bg-slate-950/60 rounded-xl border border-slate-800/80">تم تصفير الذاكرة. حمّل كتاباً للبدء من جديد.</div>';
-updateStatsAndProgress();
-showToast('تم مسح التقدم المحفوظ بنجاح.', 'info');
-});
-​window.addEventListener('DOMContentLoaded', () => {
-try {
-const savedRaw = localStorage.getItem(STORAGE_KEY);
-if (savedRaw) {
-const parsed = JSON.parse(savedRaw);
-if (parsed && parsed.batches && parsed.batches.length > 0) {
-el.resumeBadge.classList.remove('hidden');
-el.bookTitleInput.value = parsed.bookTitle || el.bookTitleInput.value;
-el.bookLangSelect.value = parsed.language || 'ar';
-el.batchSizeInput.value = parsed.batchSize || 10;
-state.totalPages = parsed.totalPages;
-state.batchSize = parsed.batchSize;
-state.batches = parsed.batches;
-renderBatchesUI();
-updateStatsAndProgress();
-mergeAllBatchesToJson();
-}
-}
-} catch (_) {}
-});
-</script>
+<body class="min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+  <!-- إشعارات عائمة -->
+  <div id="toastContainer" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3"></div>
+
+  <!-- الشريط العلوي الموحد -->
+  <header class="bg-slate-950/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div id="appLogoBadge" class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-indigo-600 flex items-center justify-center shadow-lg font-extrabold text-slate-950 text-base">
+          3D
+        </div>
+        <div>
+          <h1 id="mainHeaderTitle" class="text-base sm:text-lg font-extrabold text-white leading-tight">
+            منصة الكتاب التفاعلي 3D + محوّل PDF
+          </h1>
+          <p class="text-[11px] text-slate-400">
+            ملف واحد جاهز لـ GitHub Pages • تحويل PDF بالدفعات • قراءة 3D مع IndexedDB
+          </p>
+        </div>
+      </div>
+
+      <!-- أزرار التبديل بين وضع المحوّل ووضع الكتاب 3D -->
+      <nav id="mainNavTabs" class="flex items-center gap-2 bg-slate-900 p-1 rounded-2xl border border-slate-800">
+        <button id="tabBtnReader" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs sm:text-sm font-extrabold transition cursor-pointer">
+          قارئ الكتاب 3D
+        </button>
+        <button id="tabBtnConverter" type="button" class="px-3.5 py-2 rounded-xl text-slate-300 hover:text-white text-xs sm:text-sm font-bold transition cursor-pointer">
+          محوّل PDF إلى JSON
+        </button>
+      </nav>
+    </div>
+
+    <!-- شريط تقدم التحميل إلى IndexedDB -->
+    <div id="ingestProgressBarWrap" class="hidden bg-slate-900 border-t border-slate-800 px-4 py-2">
+      <div class="max-w-7xl mx-auto space-y-1">
+        <div class="flex items-center justify-between text-xs">
+          <span id="ingestProgressLabel" class="text-amber-300 font-semibold">جاري تجهيز الكتاب...</span>
+          <span id="ingestProgressPercent" class="font-mono text-slate-300">0%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+          <div id="ingestProgressFill" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-150" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- القسم الأول: قارئ ومحاكي الكتاب التفاعلي 3D               -->
+  <!-- ========================================================= -->
+  <div id="viewReaderSection" class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-4">
+
+    <!-- شريط أدوات القارئ -->
+    <div id="readerAuthorToolbar" class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnLoadSampleBook" type="button" class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/30 text-xs font-bold transition cursor-pointer">
+          كتاب تجريبي
+        </button>
+        <label class="px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 text-xs font-bold transition cursor-pointer">
+          رفع ملف JSON
+          <input id="readerJsonFileInput" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button id="btnTogglePasteDrawer" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition cursor-pointer">
+          لصق كود JSON
+        </button>
+      </div>
+
+      <button id="btnExportStandaloneHtml" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition cursor-pointer shadow-md">
+        تصدير هذا الكتاب كملف مستقل
+      </button>
+    </div>
+
+    <!-- درج لصق JSON -->
+    <section id="readerPasteDrawer" class="hidden rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-slate-200">الصق كود JSON هنا لتشغيله مباشرة في القارئ ثلاثي الأبعاد:</span>
+        <span id="pasteDrawerStatus" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">جاهز</span>
+      </div>
+      <textarea id="readerJsonTextarea" rows="5" dir="ltr" placeholder='{"book_meta": {"title": "عنوان الكتاب"}, "pages": [...]}'
+        class="code-font w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none p-3 text-xs text-emerald-300"></textarea>
+      <div class="flex justify-end gap-2">
+        <button id="btnClearPasteArea" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 text-xs text-slate-300 cursor-pointer">مسح</button>
+        <button id="btnApplyPastedJson" type="button" class="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">تشغيل في 3D</button>
+      </div>
+    </section>
+
+    <!-- شبكة القارئ والفهرس -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- العمود الرئيسي: مسرح الكتاب 3D -->
+      <div class="lg:col-span-8 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-2xl px-4 py-3">
+          <div class="flex items-center gap-2">
+            <button id="btnPrevPage" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs sm:text-sm font-bold text-white transition cursor-pointer">
+              ← السابقة
+            </button>
+            <button id="btnNextPage" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-xs sm:text-sm font-bold text-slate-950 transition cursor-pointer">
+              التالية →
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 text-xs">
+            <span id="pageIndicatorBadge" class="px-2.5 py-1 rounded-lg bg-slate-800 font-bold text-amber-300">1 / 1</span>
+            <select id="pageJumpSelect" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 focus:outline-none"></select>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="btnReplayAnim" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/30 text-xs font-bold transition cursor-pointer">
+              إعادة الحركة
+            </button>
+            <button id="btnToggleInstant" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition cursor-pointer">
+              إظهار فوري
+            </button>
+          </div>
+        </div>
+
+        <!-- مسرح Three.js + الورقة -->
+        <div class="relative rounded-3xl overflow-hidden border border-slate-800 bg-gradient-to-b from-slate-900 via-[#0e162b] to-slate-950 p-3 sm:p-6 book-stage">
+          <div id="threeCanvasContainer" class="absolute inset-0 pointer-events-none opacity-65"></div>
+
+          <article id="bookPageCard" class="relative z-10 page-card-3d page-settled max-w-3xl mx-auto rounded-2xl bg-[#fbf7ee] text-slate-900 border-r-8 border-r-amber-700 p-5 sm:p-8 min-h-[500px] flex flex-col justify-between">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-amber-900/15 text-xs text-amber-900/75 font-bold">
+                <span id="pageChapterLabel">الفصل الأول</span>
+                <div class="flex items-center gap-2">
+                  <span id="pageCacheTag" class="px-2 py-0.5 rounded bg-amber-900/10 text-[10px] font-mono">IndexedDB</span>
+                  <span id="pageNumLabel">صفحة 1</span>
+                </div>
+              </div>
+
+              <h2 id="pageHeadingTitle" class="arabic-page-font text-2xl sm:text-3xl font-bold text-slate-900 mb-5 leading-snug">
+                عنوان الصفحة
+              </h2>
+
+              <div id="pageBlocksList" class="space-y-5"></div>
+            </div>
+
+            <div class="pt-4 mt-6 border-t border-amber-900/15 flex items-center justify-between text-[11px] text-amber-950/60 font-semibold">
+              <span id="pageFooterTitle">عنوان الكتاب</span>
+              <span>اسحب يميناً أو يساراً للتقليب</span>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- العمود الجانبي للقارئ -->
+      <aside class="lg:col-span-4 space-y-4">
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-amber-400">بيانات الكتاب النشط</span>
+            <span id="readerDirTag" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">RTL</span>
+          </div>
+          <h3 id="readerMetaTitle" class="text-sm font-extrabold text-white">—</h3>
+          <div class="grid grid-cols-3 gap-2 pt-2 text-center">
+            <div class="rounded-xl bg-slate-950 p-2 border border-slate-800">
+              <div id="readerStatPages" class="text-base font-extrabold text-amber-300">0</div>
+              <div class="text-[11px] text-slate-400">صفحة</div>
+            </div>
+            <div class="rounded-xl bg-slate-950 p-2 border border-slate-800">
+              <div id="readerStatLaws" class="text-base font-extrabold text-emerald-300">0</div>
+              <div class="text-[11px] text-slate-400">قانون</div>
+            </div>
+            <div class="rounded-xl bg-slate-950 p-2 border border-slate-800">
+              <div id="readerStatMedia" class="text-base font-extrabold text-sky-300">0</div>
+              <div class="text-[11px] text-slate-400">رسم/فيديو</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="savedBooksSection" class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-white">الكتب المحفوظة في المتصفح (IndexedDB)</h3>
+            <span id="savedBooksCountBadge" class="text-xs text-slate-400">0</span>
+          </div>
+          <div id="savedBooksListContainer" class="max-h-36 overflow-y-auto space-y-1.5 text-xs"></div>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-white">فهرس الصفحات</h3>
+            <span id="tocCountInfo" class="text-[11px] text-slate-400">0 صفحة</span>
+          </div>
+          <div id="readerTocContainer" class="max-h-60 overflow-y-auto space-y-1.5"></div>
+          <button id="btnLoadMoreToc" type="button" class="hidden w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-amber-300 transition cursor-pointer">
+            عرض المزيد من الصفحات
+          </button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- القسم الثاني: محوّل ملفات PDF إلى JSON (نظام الدفعات)     -->
+  <!-- ========================================================= -->
+  <div id="viewConverterSection" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- العمود الأيمن: إعدادات التحويل والدفعات -->
+    <section class="lg:col-span-5 flex flex-col gap-5">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-indigo-400">1. رفع PDF وإعدادات الكتاب</h2>
+          <button id="clearConverterStorageBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-red-950/60 text-slate-300 hover:text-red-300 text-[11px] font-semibold transition cursor-pointer">
+            تصفير الذاكرة
+          </button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">عنوان الكتاب</label>
+          <input id="convBookTitleInput" type="text" value="الفيزياء التفاعلية وقوانين الحركة"
+            class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">اللغة والاتجاه</label>
+            <select id="convLangSelect" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none">
+              <option value="ar" selected>العربية (RTL)</option>
+              <option value="en">English (LTR)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">حجم الدفعة (صفحات)</label>
+            <input id="convBatchSizeInput" type="number" value="10" min="1" max="50"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 items-center">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">لون هوية الكتاب</label>
+            <input id="convThemeColorInput" type="color" value="#d97706" class="w-full h-9 rounded-xl bg-slate-950 border border-slate-700 px-1 py-1 cursor-pointer">
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-4">
+            <input id="convExtractImagesChk" type="checkbox" checked class="accent-indigo-500 w-4 h-4 rounded">
+            <span>معاينة بصرية للصفحات</span>
+          </label>
+        </div>
+
+        <div>
+          <label for="convPdfFileInput" class="flex flex-col items-center justify-center w-full p-5 border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-2xl bg-slate-950/70 hover:bg-slate-950 cursor-pointer transition">
+            <span id="convFileNameLabel" class="text-xs font-bold text-indigo-300 text-center">اضغط لاختيار ملف PDF من جهازك</span>
+            <span class="text-[11px] text-slate-500 mt-1">أو جرّب الكتاب التجريبي بالأسفل</span>
+            <input id="convPdfFileInput" type="file" accept="application/pdf" class="hidden">
+          </label>
+        </div>
+
+        <button id="convLoadDemoBtn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 text-xs font-bold transition cursor-pointer">
+          تحميل كتاب تجريبي (25 صفحة)
+        </button>
+      </div>
+
+      <!-- التحكم بالدفعات -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+        <h2 class="text-sm font-bold text-emerald-400">2. محرك الدفعات والاستئناف</h2>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span id="convStatusText" class="text-slate-300 font-semibold">بانتظار تحميل ملف PDF...</span>
+            <span id="convPercentText" class="text-indigo-400 font-bold">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+            <div id="convProgressBar" class="h-full bg-gradient-to-l from-indigo-500 via-purple-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button id="convStartBtn" disabled type="button" class="py-2.5 px-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-bold transition cursor-pointer">
+            بدء / استئناف
+          </button>
+          <button id="convPauseBtn" disabled type="button" class="py-2.5 px-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-bold transition cursor-pointer">
+            إيقاف مؤقت
+          </button>
+          <button id="convMergeBtn" disabled type="button" class="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-bold transition cursor-pointer">
+            دمج النهائي
+          </button>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2 text-xs text-slate-400">
+            <span>الدفعات:</span>
+            <span id="convBatchesSummary">0 / 0</span>
+          </div>
+          <div id="convBatchesList" class="max-h-56 overflow-y-auto space-y-2 pr-1">
+            <div class="text-center py-5 text-xs text-slate-500 bg-slate-950/60 rounded-xl border border-slate-800">
+              ستظهر الدفعات هنا عند اختيار الكتاب
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- العمود الأيسر: الناتج النهائي والإرسال المباشر للقارئ 3D -->
+    <section class="lg:col-span-7 flex flex-col gap-5">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+          <p class="text-[11px] text-slate-400">إجمالي الصفحات</p>
+          <p id="convStatTotal" class="text-lg font-extrabold text-white">0</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+          <p class="text-[11px] text-slate-400">المنجزة</p>
+          <p id="convStatDone" class="text-lg font-extrabold text-emerald-400">0</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+          <p class="text-[11px] text-slate-400">القوانين</p>
+          <p id="convStatLaws" class="text-lg font-extrabold text-amber-400">0</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+          <p class="text-[11px] text-slate-400">الرسوم</p>
+          <p id="convStatVisuals" class="text-lg font-extrabold text-purple-400">0</p>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex-1 flex flex-col space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-white">ملف JSON الناتج (book_final.json)</h2>
+            <p class="text-[11px] text-slate-400">يمكنك تشغيله فوراً في القارئ 3D بنقرة واحدة أو تحميله/مشاركته</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="convOpenIn3DBtn" disabled type="button" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 text-xs font-extrabold shadow-md transition cursor-pointer">
+              تشغيل في القارئ 3D فوراً
+            </button>
+            <button id="convCopyBtn" disabled type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold text-slate-200 border border-slate-700 transition cursor-pointer">
+              نسخ
+            </button>
+            <button id="convShareBtn" disabled type="button" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-xs font-bold text-white transition cursor-pointer">
+              مشاركة للجوال
+            </button>
+            <button id="convDownloadBtn" disabled type="button" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-bold text-white transition cursor-pointer">
+              تحميل JSON
+            </button>
+          </div>
+        </div>
+
+        <div class="relative flex-1 min-h-[360px] bg-slate-950 border border-slate-800 rounded-xl overflow-hidden flex flex-col">
+          <div class="flex items-center justify-between px-4 py-2 bg-slate-900/80 border-b border-slate-800 text-[11px] text-slate-400">
+            <span>book_final.json</span>
+            <span id="convSizeBadge">0 KB</span>
+          </div>
+          <textarea id="convJsonOutput" readonly dir="ltr" class="code-font w-full flex-1 p-4 bg-transparent text-xs text-emerald-300 focus:outline-none resize-none leading-relaxed" placeholder="// سيظهر هنا ملف JSON النهائي بعد اكتمال الدفعات..."></textarea>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- بيانات مدمجة في حال التصدير ككتاب مستقل -->
+  <script id="embeddedBookScript" type="application/json">null</script>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const styles = {
+        info: 'bg-slate-800 border-indigo-500/50 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+        warning: 'bg-amber-950/95 border-amber-500/60 text-amber-200',
+        error: 'bg-red-950/95 border-red-500/60 text-red-200'
+      };
+      const div = document.createElement('div');
+      div.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold transition-all duration-300 ${styles[type] || styles.info}`;
+      div.textContent = message;
+      container.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        setTimeout(() => div.remove(), 300);
+      }, 3400);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================
+    // 1. التنقل بين التبويبين (قارئ الكتاب 3D / محوّل PDF)
+    // =========================================================
+    const tabBtnReader = document.getElementById('tabBtnReader');
+    const tabBtnConverter = document.getElementById('tabBtnConverter');
+    const viewReaderSection = document.getElementById('viewReaderSection');
+    const viewConverterSection = document.getElementById('viewConverterSection');
+
+    function switchMainTab(tabName) {
+      if (tabName === 'reader') {
+        viewReaderSection.classList.remove('hidden');
+        viewConverterSection.classList.add('hidden');
+        tabBtnReader.className = 'px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs sm:text-sm font-extrabold transition cursor-pointer';
+        tabBtnConverter.className = 'px-3.5 py-2 rounded-xl text-slate-300 hover:text-white text-xs sm:text-sm font-bold transition cursor-pointer';
+      } else {
+        viewReaderSection.classList.add('hidden');
+        viewConverterSection.classList.remove('hidden');
+        tabBtnConverter.className = 'px-3.5 py-2 rounded-xl bg-indigo-500 text-white text-xs sm:text-sm font-extrabold transition cursor-pointer';
+        tabBtnReader.className = 'px-3.5 py-2 rounded-xl text-slate-300 hover:text-white text-xs sm:text-sm font-bold transition cursor-pointer';
+      }
+    }
+
+    tabBtnReader.addEventListener('click', () => switchMainTab('reader'));
+    tabBtnConverter.addEventListener('click', () => switchMainTab('converter'));
+
+    // =========================================================
+    // 2. طبقة IndexedDB للكتب الكبيرة
+    // =========================================================
+    const DB_NAME = 'Interactive3DBooksUnifiedDB';
+    const DB_VERSION = 1;
+    const STORE_BOOKS = 'books_meta';
+    const STORE_PAGES = 'book_pages';
+
+    class BookStorageDB {
+      constructor() { this.db = null; }
+
+      async open() {
+        if (this.db) return this.db;
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(STORE_BOOKS)) {
+              db.createObjectStore(STORE_BOOKS, { keyPath: 'bookId' });
+            }
+            if (!db.objectStoreNames.contains(STORE_PAGES)) {
+              const ps = db.createObjectStore(STORE_PAGES, { keyPath: ['bookId', 'pageIndex'] });
+              ps.createIndex('by_book', 'bookId', { unique: false });
+            }
+          };
+          req.onsuccess = () => { this.db = req.result; resolve(this.db); };
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async getBookMeta(bookId) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_BOOKS, 'readonly');
+          const req = tx.objectStore(STORE_BOOKS).get(bookId);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async saveBookInChunks(rawBook, onProgress) {
+        const db = await this.open();
+        const rawPages = Array.isArray(rawBook.pages) ? rawBook.pages : [];
+        if (rawPages.length === 0) throw new Error('ملف JSON لا يحتوي على صفحات.');
+
+        const meta = rawBook.book_meta || {};
+        const lang = meta.language || 'ar';
+        const dir = meta.direction || (lang.startsWith('ar') ? 'rtl' : 'ltr');
+        const title = meta.title || 'كتاب بدون عنوان';
+        const themeColor = meta.theme_color || '#d97706';
+        const bookId = `book_${title.slice(0, 24).replace(/\s+/g, '_')}_${rawPages.length}p`;
+
+        let lawsCount = 0;
+        let mediaCount = 0;
+        const tocIndex = rawPages.map((p, idx) => {
+          const blocks = Array.isArray(p.blocks) ? p.blocks : [];
+          blocks.forEach(b => {
+            if (b.type === 'law') lawsCount++;
+            if (b.type === 'drawing_or_video') mediaCount++;
+          });
+          return {
+            pageIndex: idx,
+            page_number: p.page_number ?? idx + 1,
+            chapter: p.chapter || 'فصل عام',
+            title: p.title || `صفحة ${p.page_number ?? idx + 1}`
+          };
+        });
+
+        const bookMetaRecord = {
+          bookId, title, language: lang, direction: dir, themeColor,
+          totalPages: rawPages.length,
+          batchSize: meta.batch_size || 10,
+          lawsCount, mediaCount, tocIndex,
+          updatedAt: Date.now()
+        };
+
+        await this.deleteBook(bookId);
+
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_BOOKS, 'readwrite');
+          tx.objectStore(STORE_BOOKS).put(bookMetaRecord);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+
+        const chunkSize = 25;
+        for (let start = 0; start < rawPages.length; start += chunkSize) {
+          const end = Math.min(start + chunkSize, rawPages.length);
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_PAGES, 'readwrite');
+            const store = tx.objectStore(STORE_PAGES);
+            for (let i = start; i < end; i++) {
+              const p = rawPages[i];
+              store.put({
+                bookId,
+                pageIndex: i,
+                data: {
+                  page_number: p.page_number ?? i + 1,
+                  chapter: p.chapter || 'فصل عام',
+                  title: p.title || `صفحة ${p.page_number ?? i + 1}`,
+                  animation_config: {
+                    text_typing_speed_ms: p.animation_config?.text_typing_speed_ms ?? 20,
+                    draw_svg_step_by_step: p.animation_config?.draw_svg_step_by_step ?? true
+                  },
+                  blocks: Array.isArray(p.blocks) ? p.blocks : []
+                }
+              });
+            }
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          if (onProgress) onProgress(Math.round((end / rawPages.length) * 100), end, rawPages.length);
+          await new Promise(r => setTimeout(r, 8));
+        }
+
+        return bookMetaRecord;
+      }
+
+      async getPage(bookId, pageIndex) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_PAGES, 'readonly');
+          const req = tx.objectStore(STORE_PAGES).get([bookId, pageIndex]);
+          req.onsuccess = () => resolve(req.result ? req.result.data : null);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async listBooks() {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_BOOKS, 'readonly');
+          const req = tx.objectStore(STORE_BOOKS).getAll();
+          req.onsuccess = () => resolve((req.result || []).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)));
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async deleteBook(bookId) {
+        const db = await this.open();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_BOOKS, 'readwrite');
+          tx.objectStore(STORE_BOOKS).delete(bookId);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_PAGES, 'readwrite');
+          const idx = tx.objectStore(STORE_PAGES).index('by_book');
+          const req = idx.openCursor(IDBKeyRange.only(bookId));
+          req.onsuccess = (e) => {
+            const cursor = e.target.result;
+            if (cursor) { cursor.delete(); cursor.continue(); } else resolve();
+          };
+          req.onerror = () => reject(req.error);
+        });
+      }
+    }
+
+    const bookDB = new BookStorageDB();
+
+    // =========================================================
+    // 3. قارئ الكتاب التفاعلي 3D والمحاكيات
+    // =========================================================
+    const SAMPLE_BOOK = {
+      book_meta: {
+        title: 'أسرار الحركة والضوء في الكون',
+        language: 'ar',
+        direction: 'rtl',
+        theme_color: '#d97706',
+        total_pages: 3,
+        batch_size: 10
+      },
+      pages: [
+        {
+          page_number: 1,
+          chapter: 'الفصل الأول: حركة الأجسام',
+          title: 'السرعة والتسارع في حياتنا اليومية',
+          animation_config: { text_typing_speed_ms: 20, draw_svg_step_by_step: true },
+          blocks: [
+            { type: 'paragraph', content: 'عندما يبدأ جسم حركته من السكون ثم تزداد سرعته تدريجياً، فإننا نلاحظ تغيراً مستمراً في موقعه وسرعته مع مرور الزمن.' },
+            { type: 'law', label: 'قانون السرعة المتوسطة', formula: 'v = Δx / Δt', explanation: 'السرعة المتوسطة تساوي التغير في الإزاحة مقسوماً على التغير في الزمن.', simulation_id: 'sim_velocity' },
+            { type: 'drawing_or_video', mode: 'animated_drawing', caption: 'رسم متحرك لمنحنى المسافة مع الزمن', asset_ref: 'motion_curve' }
+          ]
+        },
+        {
+          page_number: 2,
+          chapter: 'الفصل الأول: حركة الأجسام',
+          title: 'القصور الذاتي وقانون نيوتن الأول',
+          animation_config: { text_typing_speed_ms: 20, draw_svg_step_by_step: true },
+          blocks: [
+            { type: 'paragraph', content: 'يميل الجسم الساكن إلى البقاء ساكناً، والجسم المتحرك إلى الاستمرار في حركته بسرعة ثابتة وفي خط مستقيم ما لم تؤثر فيه قوة خارجية محصلة.' },
+            { type: 'law', label: 'قانون نيوتن الأول', formula: '∑F = 0  ⇒  v = ثابت', explanation: 'إذا كانت محصلة القوى المؤثرة تساوي صفراً، تبقى السرعة المتجهة ثابتة.', simulation_id: 'sim_inertia' },
+            { type: 'drawing_or_video', mode: 'animated_drawing', caption: 'رسم متجهي لتوازن القوى', asset_ref: 'forces_vector' }
+          ]
+        },
+        {
+          page_number: 3,
+          chapter: 'الفصل الثاني: سلوك الضوء',
+          title: 'انعكاس الضوء وانكساره',
+          animation_config: { text_typing_speed_ms: 20, draw_svg_step_by_step: true },
+          blocks: [
+            { type: 'paragraph', content: 'عندما يصطدم شعاع ضوئي بسطح عاكس أو ينتقل بين وسطين شفافين مختلفين، تتغير زاوية مساره وفق قواعد هندسية دقيقة.' },
+            { type: 'law', label: 'قانون الانعكاس', formula: 'θ_i = θ_r', explanation: 'زاوية السقوط تساوي زاوية الانعكاس مقاستين بالنسبة للعمود المقام.', simulation_id: 'sim_reflection' },
+            { type: 'drawing_or_video', mode: 'animated_drawing', caption: 'رسم مسار الشعاع الضوئي الساقط والمنعكس', asset_ref: 'light_ray' }
+          ]
+        }
+      ]
+    };
+
+    const CUSTOM_SIMULATIONS = {
+      sim_velocity(container, regInt, regTim) {
+        container.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">محاكاة السرعة (v = Δx / Δt)</span>
+            <button type="button" class="sim-run text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold cursor-pointer">إعادة</button>
+          </div>
+          <div class="relative h-12 rounded-lg bg-slate-900 border border-emerald-700/40 overflow-hidden flex items-center px-3">
+            <div class="w-4 h-4 rounded-full bg-amber-400 sim-dot"></div>
+            <span class="ms-auto text-[11px] font-mono text-emerald-300 sim-readout">x = 0.0m | v = 0.0m/s</span>
+          </div>`;
+        const dot = container.querySelector('.sim-dot');
+        const readout = container.querySelector('.sim-readout');
+        const track = dot.parentElement;
+        function run() {
+          let s = 0;
+          const iid = setInterval(() => {
+            s++;
+            const p = s / 30;
+            const maxX = Math.max(40, (track.clientWidth || 240) - 105);
+            dot.style.transform = `translateX(${p * p * maxX}px)`;
+            readout.textContent = `x = ${(p * p * 24).toFixed(1)}m | v = ${(p * 8).toFixed(1)}m/s`;
+            if (s >= 30) clearInterval(iid);
+          }, 60);
+          regInt(iid);
+        }
+        container.querySelector('.sim-run').addEventListener('click', run);
+        regTim(setTimeout(run, 400));
+      },
+      sim_inertia(container, regInt, regTim) {
+        container.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">محاكاة القصور الذاتي</span>
+            <button type="button" class="sim-run text-[11px] px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 font-bold cursor-pointer">تشغيل</button>
+          </div>
+          <div class="relative h-12 rounded-lg bg-slate-900 border border-sky-700/40 overflow-hidden flex items-center px-3">
+            <div class="w-5 h-5 rounded bg-sky-400 sim-box"></div>
+            <span class="ms-auto text-[11px] font-mono text-sky-300">∑F = 0 • حركة منتظمة</span>
+          </div>`;
+        const box = container.querySelector('.sim-box');
+        const track = box.parentElement;
+        function run() {
+          let s = 0;
+          const iid = setInterval(() => {
+            s++;
+            const maxX = Math.max(40, (track.clientWidth || 240) - 120);
+            box.style.transform = `translateX(${(s / 32) * maxX}px)`;
+            if (s >= 32) clearInterval(iid);
+          }, 60);
+          regInt(iid);
+        }
+        container.querySelector('.sim-run').addEventListener('click', run);
+        regTim(setTimeout(run, 400));
+      },
+      sim_reflection(container) {
+        container.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">زاوية الانعكاس (θ_i = θ_r)</span>
+            <label class="flex items-center gap-1.5 text-[11px] text-amber-200 font-mono">
+              <strong class="angle-val">35°</strong>
+              <input type="range" min="10" max="75" value="35" class="angle-slider accent-amber-400 cursor-pointer" />
+            </label>
+          </div>
+          <div class="rounded-lg bg-slate-900 border border-amber-700/40 p-2">
+            <svg viewBox="0 0 320 100" class="w-full h-20">
+              <line x1="20" y1="84" x2="300" y2="84" stroke="#94a3b8" stroke-width="3" />
+              <line x1="160" y1="10" x2="160" y2="84" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3" />
+              <line class="inc-ray" x1="70" y1="20" x2="160" y2="84" stroke="#fbbf24" stroke-width="2.5" />
+              <line class="ref-ray" x1="160" y1="84" x2="250" y2="20" stroke="#38bdf8" stroke-width="2.5" />
+            </svg>
+          </div>`;
+        const slider = container.querySelector('.angle-slider');
+        const angleVal = container.querySelector('.angle-val');
+        const incRay = container.querySelector('.inc-ray');
+        const refRay = container.querySelector('.ref-ray');
+        function update() {
+          const deg = Number(slider.value);
+          angleVal.textContent = `${deg}°`;
+          const rad = (deg * Math.PI) / 180;
+          const dx = Math.sin(rad) * 74;
+          const dy = Math.cos(rad) * 74;
+          incRay.setAttribute('x1', (160 - dx).toFixed(1));
+          incRay.setAttribute('y1', (84 - dy).toFixed(1));
+          refRay.setAttribute('x2', (160 + dx).toFixed(1));
+          refRay.setAttribute('y2', (84 - dy).toFixed(1));
+        }
+        slider.addEventListener('input', update);
+        update();
+      },
+      default(container, regInt, regTim, simId) {
+        container.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">محاكاة • ${escapeHtml(simId || 'law')}</span>
+            <button type="button" class="sim-run text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold cursor-pointer">تشغيل</button>
+          </div>
+          <div class="relative h-11 rounded-lg bg-slate-900 border border-emerald-700/40 overflow-hidden flex items-center px-3">
+            <div class="w-4 h-4 rounded-full bg-amber-400 sim-dot"></div>
+            <span class="ms-auto text-[11px] font-mono text-emerald-300 sim-pct">0%</span>
+          </div>`;
+        const dot = container.querySelector('.sim-dot');
+        const pct = container.querySelector('.sim-pct');
+        const track = dot.parentElement;
+        function run() {
+          let s = 0;
+          const iid = setInterval(() => {
+            s++;
+            const p = s / 25;
+            const maxX = Math.max(30, (track.clientWidth || 220) - 65);
+            dot.style.transform = `translateX(${p * maxX}px)`;
+            pct.textContent = `${Math.round(p * 100)}%`;
+            if (s >= 25) clearInterval(iid);
+          }, 60);
+          regInt(iid);
+        }
+        container.querySelector('.sim-run').addEventListener('click', run);
+        regTim(setTimeout(run, 350));
+      }
+    };
+
+    let activeBookMeta = null;
+    let currentPageIndex = 0;
+    let instantTextMode = false;
+    let tocVisibleLimit = 60;
+    let isStandaloneMode = false;
+    const pageMemoryCache = new Map();
+    let activeTypingTimers = [];
+    let simulationIntervals = [];
+    let coverMesh, pageSheetMesh, targetPageTilt = 0;
+
+    const bookPageCard = document.getElementById('bookPageCard');
+    const pageChapterLabel = document.getElementById('pageChapterLabel');
+    const pageCacheTag = document.getElementById('pageCacheTag');
+    const pageNumLabel = document.getElementById('pageNumLabel');
+    const pageHeadingTitle = document.getElementById('pageHeadingTitle');
+    const pageBlocksList = document.getElementById('pageBlocksList');
+    const pageFooterTitle = document.getElementById('pageFooterTitle');
+    const pageIndicatorBadge = document.getElementById('pageIndicatorBadge');
+    const pageJumpSelect = document.getElementById('pageJumpSelect');
+    const btnPrevPage = document.getElementById('btnPrevPage');
+    const btnNextPage = document.getElementById('btnNextPage');
+
+    function initThreeScene() {
+      const container = document.getElementById('threeCanvasContainer');
+      if (!container || typeof THREE === 'undefined') return;
+      const w = container.clientWidth || 700;
+      const h = container.clientHeight || 520;
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+      camera.position.set(0, 0.3, 7.5);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+      const dl = new THREE.DirectionalLight(0xffedd5, 1.1);
+      dl.position.set(3, 5, 6);
+      scene.add(dl);
+
+      coverMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 5.6, 0.25),
+        new THREE.MeshStandardMaterial({ color: activeBookMeta?.themeColor || '#d97706', roughness: 0.45 })
+      );
+      coverMesh.position.set(0, 0, -0.6);
+      scene.add(coverMesh);
+
+      pageSheetMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(4.1, 5.2, 0.04),
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 })
+      );
+      pageSheetMesh.position.set(0.08, 0, -0.35);
+      scene.add(pageSheetMesh);
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = performance.now() * 0.001;
+        if (coverMesh) coverMesh.rotation.y = Math.sin(t * 0.45) * 0.08 + targetPageTilt * 0.35;
+        if (pageSheetMesh) {
+          pageSheetMesh.rotation.y += (targetPageTilt - pageSheetMesh.rotation.y) * 0.08;
+          pageSheetMesh.position.x = 0.08 + Math.sin(targetPageTilt * 2) * 0.25;
+        }
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      window.addEventListener('resize', () => {
+        const nw = container.clientWidth || 700;
+        const nh = container.clientHeight || 520;
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+        renderer.setSize(nw, nh);
+      });
+    }
+
+    function applyThemeColor(hex) {
+      const safe = /^#[0-9a-fA-F]{6}$/.test(hex || '') ? hex : '#d97706';
+      bookPageCard.style.borderRightColor = safe;
+      if (coverMesh?.material) coverMesh.material.color.set(safe);
+    }
+
+    function clearReaderTimers() {
+      activeTypingTimers.forEach(id => clearTimeout(id));
+      activeTypingTimers = [];
+      simulationIntervals.forEach(id => clearInterval(id));
+      simulationIntervals = [];
+    }
+
+    async function loadPageLazy(idx) {
+      if (!activeBookMeta || idx < 0 || idx >= activeBookMeta.totalPages) return null;
+      const key = `${activeBookMeta.bookId}_${idx}`;
+      if (pageMemoryCache.has(key)) return { page: pageMemoryCache.get(key), cached: true };
+      const data = await bookDB.getPage(activeBookMeta.bookId, idx);
+      if (data) {
+        pageMemoryCache.set(key, data);
+        if (pageMemoryCache.size > 12) pageMemoryCache.delete(pageMemoryCache.keys().next().value);
+      }
+      [idx + 1, idx - 1].forEach(adj => {
+        if (adj >= 0 && adj < activeBookMeta.totalPages) {
+          const ak = `${activeBookMeta.bookId}_${adj}`;
+          if (!pageMemoryCache.has(ak)) {
+            bookDB.getPage(activeBookMeta.bookId, adj).then(d => {
+              if (d && !pageMemoryCache.has(ak)) {
+                pageMemoryCache.set(ak, d);
+                if (pageMemoryCache.size > 12) pageMemoryCache.delete(pageMemoryCache.keys().next().value);
+              }
+            }).catch(() => {});
+          }
+        }
+      });
+      return { page: data, cached: false };
+    }
+
+    function typeText(el, text, speed, cb) {
+      if (instantTextMode || speed <= 0 || !text) {
+        el.textContent = text || '';
+        if (cb) cb();
+        return;
+      }
+      el.textContent = '';
+      let i = 0;
+      function step() {
+        if (i < text.length) {
+          el.textContent += text.charAt(i++);
+          activeTypingTimers.push(setTimeout(step, speed));
+        } else if (cb) cb();
+      }
+      step();
+    }
+
+    function renderBlocksSequentially(blocks, idx, speed, drawSvg) {
+      if (idx >= blocks.length) return;
+      const b = blocks[idx];
+      const div = document.createElement('div');
+
+      if (b.type === 'paragraph') {
+        div.className = 'arabic-page-font text-lg sm:text-xl leading-loose text-slate-800';
+        pageBlocksList.appendChild(div);
+        typeText(div, b.content || '', speed, () => renderBlocksSequentially(blocks, idx + 1, speed, drawSvg));
+      } else if (b.type === 'law') {
+        div.className = 'rounded-2xl bg-amber-500/10 border border-amber-700/25 p-4 space-y-2';
+        div.innerHTML = `
+          <div class="text-xs font-extrabold text-amber-900">${escapeHtml(b.label || 'قانون / قاعدة')}</div>
+          <div class="text-lg sm:text-xl font-extrabold text-slate-950 font-mono bg-white/85 rounded-xl px-3 py-2 border border-amber-900/15 text-center" dir="ltr">${escapeHtml(b.formula || '')}</div>
+          <p class="text-xs sm:text-sm text-slate-700">${escapeHtml(b.explanation || '')}</p>
+        `;
+        const simBox = document.createElement('div');
+        simBox.className = 'mt-2 rounded-xl bg-emerald-950/90 text-emerald-50 p-3 border border-emerald-500/30';
+        const fn = CUSTOM_SIMULATIONS[b.simulation_id] || CUSTOM_SIMULATIONS.default;
+        fn(simBox, iid => simulationIntervals.push(iid), tid => activeTypingTimers.push(tid), b.simulation_id);
+        div.appendChild(simBox);
+        pageBlocksList.appendChild(div);
+        activeTypingTimers.push(setTimeout(() => renderBlocksSequentially(blocks, idx + 1, speed, drawSvg), instantTextMode ? 30 : 220));
+      } else if (b.type === 'drawing_or_video') {
+        div.className = 'rounded-2xl bg-slate-900 text-slate-100 p-3.5 border border-slate-700 space-y-2';
+        div.innerHTML = `<div class="text-xs font-bold text-sky-300">${escapeHtml(b.caption || 'رسم توضيحي')}</div>`;
+        const imgUrl = b.image_data_url || b.asset_url || (typeof b.asset_ref === 'string' && (b.asset_ref.startsWith('data:image') || b.asset_ref.startsWith('http')) ? b.asset_ref : null);
+        if (imgUrl) {
+          const img = document.createElement('img');
+          img.src = imgUrl;
+          img.alt = b.caption || 'رسم';
+          img.className = 'w-full max-h-60 object-contain rounded-xl bg-slate-950 p-2';
+          div.appendChild(img);
+        } else {
+          const c1 = drawSvg ? 'draw-path' : '';
+          const c2 = drawSvg ? 'draw-path-delayed' : '';
+          div.innerHTML += `
+            <div class="rounded-xl bg-slate-950 p-2">
+              <svg viewBox="0 0 420 120" class="w-full h-28">
+                <line x1="30" y1="100" x2="390" y2="100" stroke="#475569" stroke-width="2" />
+                <path d="M 45 92 Q 165 82, 235 50 T 372 20" fill="none" stroke="#38bdf8" stroke-width="3.5" class="${c1}" />
+                <circle cx="235" cy="50" r="6" fill="#fbbf24" class="${c2}" />
+              </svg>
+            </div>`;
+        }
+        pageBlocksList.appendChild(div);
+        activeTypingTimers.push(setTimeout(() => renderBlocksSequentially(blocks, idx + 1, speed, drawSvg), instantTextMode ? 30 : 250));
+      } else {
+        div.className = 'text-sm text-slate-700';
+        div.textContent = b.content || '';
+        pageBlocksList.appendChild(div);
+        renderBlocksSequentially(blocks, idx + 1, speed, drawSvg);
+      }
+    }
+
+    function renderReaderToc() {
+      if (!activeBookMeta) return;
+      const toc = activeBookMeta.tocIndex || [];
+      const limit = Math.min(tocVisibleLimit, toc.length);
+      const container = document.getElementById('readerTocContainer');
+      container.innerHTML = '';
+
+      for (let i = 0; i < limit; i++) {
+        const item = toc[i];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `w-full text-start px-3 py-2 rounded-xl text-xs transition flex items-center justify-between gap-2 cursor-pointer ${
+          i === currentPageIndex ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40 font-bold' : 'bg-slate-950/70 hover:bg-slate-800 text-slate-300'
+        }`;
+        btn.innerHTML = `<span class="truncate">${item.page_number}. ${escapeHtml(item.title)}</span><span class="text-[10px] text-slate-500 shrink-0">${escapeHtml(item.chapter)}</span>`;
+        btn.addEventListener('click', () => goToReaderPage(i));
+        container.appendChild(btn);
+      }
+
+      document.getElementById('tocCountInfo').textContent = `${limit} / ${toc.length}`;
+      const moreBtn = document.getElementById('btnLoadMoreToc');
+      if (limit < toc.length) moreBtn.classList.remove('hidden'); else moreBtn.classList.add('hidden');
+    }
+
+    async function refreshSavedBooksUI() {
+      if (isStandaloneMode) return;
+      const books = await bookDB.listBooks();
+      document.getElementById('savedBooksCountBadge').textContent = books.length;
+      const listEl = document.getElementById('savedBooksListContainer');
+      listEl.innerHTML = '';
+      if (!books.length) {
+        listEl.innerHTML = '<div class="text-slate-500 py-2">لا توجد كتب محفوظة بعد.</div>';
+        return;
+      }
+      books.forEach(b => {
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border ${
+          activeBookMeta?.bookId === b.bookId ? 'bg-amber-500/15 border-amber-400/30' : 'bg-slate-950 border-slate-800'
+        }`;
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'text-start truncate flex-1 text-slate-200 hover:text-amber-300 font-semibold cursor-pointer';
+        openBtn.textContent = `${b.title} (${b.totalPages} ص)`;
+        openBtn.addEventListener('click', () => activateReaderBook(b, 0));
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'text-[10px] px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 cursor-pointer';
+        delBtn.textContent = 'حذف';
+        delBtn.addEventListener('click', async () => {
+          await bookDB.deleteBook(b.bookId);
+          for (const k of Array.from(pageMemoryCache.keys())) {
+            if (k.startsWith(`${b.bookId}_`)) pageMemoryCache.delete(k);
+          }
+          await refreshSavedBooksUI();
+          if (activeBookMeta?.bookId === b.bookId) await ingestBookToReader(SAMPLE_BOOK);
+        });
+
+        row.appendChild(openBtn);
+        row.appendChild(delBtn);
+        listEl.appendChild(row);
+      });
+    }
+
+    async function renderReaderPage() {
+      if (!activeBookMeta) return;
+      clearReaderTimers();
+
+      const total = activeBookMeta.totalPages;
+      pageIndicatorBadge.textContent = `${currentPageIndex + 1} / ${total}`;
+      pageJumpSelect.value = currentPageIndex;
+      btnPrevPage.disabled = currentPageIndex === 0;
+      btnNextPage.disabled = currentPageIndex === total - 1;
+
+      if (currentPageIndex >= tocVisibleLimit) tocVisibleLimit = Math.min(total, currentPageIndex + 60);
+      renderReaderToc();
+
+      pageChapterLabel.textContent = 'جاري التحميل...';
+      pageHeadingTitle.textContent = '';
+      pageBlocksList.innerHTML = '<div class="text-xs text-slate-500 py-8 text-center">جاري تحميل الصفحة...</div>';
+
+      const res = await loadPageLazy(currentPageIndex);
+      const page = res?.page;
+      if (!page) return;
+
+      pageCacheTag.textContent = res.cached ? 'Memory Cache' : 'IndexedDB';
+      pageChapterLabel.textContent = page.chapter;
+      pageNumLabel.textContent = `صفحة ${page.page_number}`;
+      pageBlocksList.innerHTML = '';
+
+      const speed = page.animation_config?.text_typing_speed_ms ?? 20;
+      const drawSvg = page.animation_config?.draw_svg_step_by_step ?? true;
+      typeText(pageHeadingTitle, page.title, Math.max(10, Math.floor(speed * 0.7)), () => {
+        renderBlocksSequentially(page.blocks || [], 0, speed, drawSvg);
+      });
+    }
+
+    function goToReaderPage(idx) {
+      if (!activeBookMeta || idx < 0 || idx >= activeBookMeta.totalPages) return;
+      const dirSign = idx > currentPageIndex ? 1 : -1;
+      targetPageTilt = dirSign * 0.55;
+      setTimeout(() => { targetPageTilt = 0; }, 420);
+
+      bookPageCard.classList.remove('page-settled');
+      bookPageCard.classList.add(dirSign > 0 ? 'page-turn-next' : 'page-turn-prev');
+
+      setTimeout(async () => {
+        currentPageIndex = idx;
+        await renderReaderPage();
+        bookPageCard.classList.remove('page-turn-next', 'page-turn-prev');
+        bookPageCard.classList.add('page-settled');
+      }, 210);
+    }
+
+    // دعم السحب باللمس لتقليب الصفحات على الجوال
+    let touchStartX = 0;
+    bookPageCard.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+    bookPageCard.addEventListener('touchend', (e) => {
+      const diffX = e.changedTouches[0].screenX - touchStartX;
+      if (Math.abs(diffX) > 55) {
+        const isRtl = activeBookMeta?.direction !== 'ltr';
+        if (diffX > 0) {
+          goToReaderPage(isRtl ? currentPageIndex + 1 : currentPageIndex - 1);
+        } else {
+          goToReaderPage(isRtl ? currentPageIndex - 1 : currentPageIndex + 1);
+        }
+      }
+    }, { passive: true });
+
+    async function activateReaderBook(meta, startIdx = 0) {
+      activeBookMeta = meta;
+      currentPageIndex = startIdx;
+      tocVisibleLimit = 60;
+
+      bookPageCard.dir = meta.direction === 'ltr' ? 'ltr' : 'rtl';
+      applyThemeColor(meta.themeColor);
+
+      document.getElementById('readerMetaTitle').textContent = meta.title;
+      document.getElementById('readerDirTag').textContent = meta.direction.toUpperCase();
+      pageFooterTitle.textContent = meta.title;
+      document.getElementById('readerStatPages').textContent = meta.totalPages;
+      document.getElementById('readerStatLaws').textContent = meta.lawsCount ?? 0;
+      document.getElementById('readerStatMedia').textContent = meta.mediaCount ?? 0;
+
+      pageJumpSelect.innerHTML = '';
+      (meta.tocIndex || []).forEach((item, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = `ص ${item.page_number}`;
+        pageJumpSelect.appendChild(opt);
+      });
+
+      renderReaderToc();
+      await refreshSavedBooksUI();
+      await renderReaderPage();
+    }
+
+    async function ingestBookToReader(rawObj) {
+      const barWrap = document.getElementById('ingestProgressBarWrap');
+      const barFill = document.getElementById('ingestProgressFill');
+      const barPct = document.getElementById('ingestProgressPercent');
+      const barLabel = document.getElementById('ingestProgressLabel');
+      barWrap.classList.remove('hidden');
+
+      try {
+        const meta = await bookDB.saveBookInChunks(rawObj, (pct, done, total) => {
+          barFill.style.width = `${pct}%`;
+          barPct.textContent = `${pct}%`;
+          barLabel.textContent = `جاري حفظ الكتاب في IndexedDB (${done} / ${total} صفحة)...`;
+        });
+        await activateReaderBook(meta, 0);
+        switchMainTab('reader');
+        showToast(`تم تشغيل "${meta.title}" في القارئ ثلاثي الأبعاد!`, 'success');
+      } catch (err) {
+        showToast(`خطأ: ${err.message}`, 'error');
+      } finally {
+        setTimeout(() => barWrap.classList.add('hidden'), 800);
+      }
+    }
+
+    // أحداث أزرار القارئ
+    btnPrevPage.addEventListener('click', () => goToReaderPage(currentPageIndex - 1));
+    btnNextPage.addEventListener('click', () => goToReaderPage(currentPageIndex + 1));
+    pageJumpSelect.addEventListener('change', (e) => goToReaderPage(Number(e.target.value)));
+    document.getElementById('btnLoadMoreToc').addEventListener('click', () => { tocVisibleLimit += 80; renderReaderToc(); });
+
+    document.getElementById('btnReplayAnim').addEventListener('click', () => {
+      instantTextMode = false;
+      document.getElementById('btnToggleInstant').textContent = 'إظهار فوري';
+      renderReaderPage();
+    });
+
+    document.getElementById('btnToggleInstant').addEventListener('click', (e) => {
+      instantTextMode = !instantTextMode;
+      e.target.textContent = instantTextMode ? 'تفعيل الكتابة' : 'إظهار فوري';
+      renderReaderPage();
+    });
+
+    document.getElementById('btnLoadSampleBook').addEventListener('click', () => ingestBookToReader(SAMPLE_BOOK));
+    document.getElementById('btnTogglePasteDrawer').addEventListener('click', () => document.getElementById('readerPasteDrawer').classList.toggle('hidden'));
+    document.getElementById('btnClearPasteArea').addEventListener('click', () => { document.getElementById('readerJsonTextarea').value = ''; });
+
+    document.getElementById('btnApplyPastedJson').addEventListener('click', async () => {
+      try {
+        const parsed = JSON.parse(document.getElementById('readerJsonTextarea').value);
+        await ingestBookToReader(parsed);
+      } catch (err) {
+        showToast(`JSON غير صالح: ${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('readerJsonFileInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          await ingestBookToReader(parsed);
+        } catch (err) {
+          showToast(`ملف غير صالح: ${err.message}`, 'error');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // تصدير الكتاب النشط كملف HTML مستقل
+    document.getElementById('btnExportStandaloneHtml').addEventListener('click', async () => {
+      if (!activeBookMeta) return;
+      const pages = [];
+      for (let i = 0; i < activeBookMeta.totalPages; i++) {
+        const p = await bookDB.getPage(activeBookMeta.bookId, i);
+        if (p) pages.push(p);
+      }
+      const payload = {
+        standalone_book_app: true,
+        book_meta: {
+          title: activeBookMeta.title,
+          language: activeBookMeta.language,
+          direction: activeBookMeta.direction,
+          theme_color: activeBookMeta.themeColor,
+          total_pages: pages.length,
+          batch_size: activeBookMeta.batchSize
+        },
+        pages
+      };
+      const clone = document.documentElement.cloneNode(true);
+      const emb = clone.querySelector('#embeddedBookScript');
+      if (emb) emb.textContent = JSON.stringify(payload);
+      clone.querySelector('#mainNavTabs')?.remove();
+      clone.querySelector('#readerAuthorToolbar')?.remove();
+      clone.querySelector('#readerPasteDrawer')?.remove();
+      clone.querySelector('#savedBooksSection')?.remove();
+      clone.querySelector('#viewConverterSection')?.remove();
+
+      const htmlStr = '<!DOCTYPE html>\n' + clone.outerHTML;
+      const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${activeBookMeta.title.replace(/[^\u0600-\u06FFa-zA-Z0-9_-]+/g, '_')}_3D_Book.html`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      showToast('تم تصدير الكتاب كملف مستقل!', 'success');
+    });
+
+    // =========================================================
+    // 4. محوّل PDF إلى JSON بنظام الدفعات
+    // =========================================================
+    const CONV_STORAGE_KEY = 'unified_pdf_to_json_converter_v1';
+    const convState = {
+      pdfDoc: null,
+      demoPages: null,
+      totalPages: 0,
+      batchSize: 10,
+      batches: [],
+      isRunning: false,
+      isPaused: false,
+      finalBookObj: null,
+      finalJsonString: ''
+    };
+
+    const convEl = {
+      title: document.getElementById('convBookTitleInput'),
+      lang: document.getElementById('convLangSelect'),
+      batchSize: document.getElementById('convBatchSizeInput'),
+      themeColor: document.getElementById('convThemeColorInput'),
+      extractImages: document.getElementById('convExtractImagesChk'),
+      fileInput: document.getElementById('convPdfFileInput'),
+      fileLabel: document.getElementById('convFileNameLabel'),
+      demoBtn: document.getElementById('convLoadDemoBtn'),
+      startBtn: document.getElementById('convStartBtn'),
+      pauseBtn: document.getElementById('convPauseBtn'),
+      mergeBtn: document.getElementById('convMergeBtn'),
+      statusText: document.getElementById('convStatusText'),
+      percentText: document.getElementById('convPercentText'),
+      progressBar: document.getElementById('convProgressBar'),
+      batchesSummary: document.getElementById('convBatchesSummary'),
+      batchesList: document.getElementById('convBatchesList'),
+      statTotal: document.getElementById('convStatTotal'),
+      statDone: document.getElementById('convStatDone'),
+      statLaws: document.getElementById('convStatLaws'),
+      statVisuals: document.getElementById('convStatVisuals'),
+      openIn3DBtn: document.getElementById('convOpenIn3DBtn'),
+      copyBtn: document.getElementById('convCopyBtn'),
+      shareBtn: document.getElementById('convShareBtn'),
+      downloadBtn: document.getElementById('convDownloadBtn'),
+      sizeBadge: document.getElementById('convSizeBadge'),
+      jsonOutput: document.getElementById('convJsonOutput')
+    };
+
+    function analyzeConvPage(pageNumber, rawText, currentChapter) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let chapter = currentChapter || 'الفصل الأول';
+      const chLine = lines.find(l => /^(الفصل|الباب|الوحدة|Chapter)\s+/i.test(l));
+      if (chLine) chapter = chLine;
+
+      const title = lines.length ? lines[0].slice(0, 90) : `صفحة ${pageNumber}`;
+      const bodyLines = lines.length > 1 ? lines.slice(1) : lines;
+      const blocks = [];
+      let simIdx = 1;
+      const lawRegex = /(قانون|قاعدة|معادلة|صيغة|مبدأ|Law|Formula|Equation|=)/i;
+
+      if (!bodyLines.length) {
+        blocks.push({ type: 'paragraph', content: 'صفحة تحتوي على محتوى بصري.' });
+      } else {
+        bodyLines.forEach(line => {
+          if (lawRegex.test(line) && line.length < 220) {
+            blocks.push({
+              type: 'law',
+              label: 'قانون / قاعدة تفاعلية',
+              formula: line,
+              explanation: 'انقر لتشغيل المحاكاة التفاعلية الخاصة بهذا القانون.',
+              simulation_id: `sim_p${pageNumber}_${simIdx++}`
+            });
+          } else {
+            blocks.push({ type: 'paragraph', content: line });
+          }
+        });
+      }
+
+      return {
+        chapter,
+        pageObj: {
+          page_number: pageNumber,
+          chapter,
+          title,
+          animation_config: { text_typing_speed_ms: 22, draw_svg_step_by_step: true },
+          blocks
+        }
+      };
+    }
+
+    async function capturePdfPageSnapshot(pageNumber) {
+      if (!convState.pdfDoc || !convEl.extractImages.checked) return null;
+      try {
+        const page = await convState.pdfDoc.getPage(pageNumber);
+        const vp = page.getViewport({ scale: 0.75 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.floor(vp.width));
+        canvas.height = Math.max(1, Math.floor(vp.height));
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        return {
+          type: 'drawing_or_video',
+          mode: 'animated_drawing',
+          caption: `معاينة بصرية للصفحة ${pageNumber}`,
+          asset_ref: `assets/p${pageNumber}.jpg`,
+          image_data_url: canvas.toDataURL('image/jpeg', 0.65)
+        };
+      } catch (_) { return null; }
+    }
+
+    function initConvBatches(totalPages, saved = null) {
+      const bSize = Math.max(1, parseInt(convEl.batchSize.value, 10) || 10);
+      convState.batchSize = bSize;
+      convState.totalPages = totalPages;
+      const count = Math.ceil(totalPages / bSize);
+      const list = [];
+
+      for (let i = 0; i < count; i++) {
+        const s = i * bSize + 1;
+        const e = Math.min((i + 1) * bSize, totalPages);
+        const found = saved?.find(b => b.startPage === s && b.endPage === e && b.status === 'done');
+        list.push(found || { index: i + 1, startPage: s, endPage: e, status: 'pending', pages: [] });
+      }
+      convState.batches = list;
+      renderConvBatches();
+      updateConvStats();
+      convEl.startBtn.disabled = false;
+      convEl.mergeBtn.disabled = false;
+    }
+
+    function renderConvBatches() {
+      if (!convState.batches.length) return;
+      convEl.batchesList.innerHTML = '';
+      convState.batches.forEach(b => {
+        const badgeMap = {
+          pending: { txt: 'بالانتظار', cls: 'bg-slate-800 text-slate-400' },
+          processing: { txt: 'جاري التحويل...', cls: 'bg-indigo-500/20 text-indigo-300 animate-pulse' },
+          done: { txt: 'مكتملة', cls: 'bg-emerald-500/20 text-emerald-300' }
+        }[b.status];
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs';
+        row.innerHTML = `
+          <div>
+            <span class="font-bold text-slate-200">الدفعة #${b.index}</span>
+            <span class="text-[11px] text-slate-500 mr-2">(${b.startPage} – ${b.endPage})</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${badgeMap.cls}">${badgeMap.txt}</span>
+        `;
+        convEl.batchesList.appendChild(row);
+      });
+    }
+
+    function updateConvStats() {
+      const doneBatches = convState.batches.filter(b => b.status === 'done');
+      let donePages = 0, laws = 0, visuals = 0;
+      doneBatches.forEach(b => {
+        donePages += b.pages.length;
+        b.pages.forEach(p => p.blocks.forEach(bl => {
+          if (bl.type === 'law') laws++;
+          if (bl.type === 'drawing_or_video') visuals++;
+        }));
+      });
+      const pct = convState.totalPages > 0 ? Math.round((donePages / convState.totalPages) * 100) : 0;
+      convEl.statTotal.textContent = convState.totalPages;
+      convEl.statDone.textContent = donePages;
+      convEl.statLaws.textContent = laws;
+      convEl.statVisuals.textContent = visuals;
+      convEl.percentText.textContent = `${pct}%`;
+      convEl.progressBar.style.width = `${pct}%`;
+      convEl.batchesSummary.textContent = `${doneBatches.length} / ${convState.batches.length}`;
+    }
+
+    function mergeConvBatches() {
+      const pages = [];
+      convState.batches.forEach(b => { if (b.pages?.length) pages.push(...b.pages); });
+      pages.sort((a, b) => a.page_number - b.page_number);
+
+      const lang = convEl.lang.value;
+      const bookObj = {
+        book_meta: {
+          title: convEl.title.value.trim() || 'كتاب تفاعلي',
+          language: lang,
+          direction: lang === 'ar' ? 'rtl' : 'ltr',
+          theme_color: convEl.themeColor.value || '#d97706',
+          total_pages: pages.length,
+          batch_size: convState.batchSize
+        },
+        pages
+      };
+
+      const str = JSON.stringify(bookObj, null, 2);
+      convState.finalBookObj = bookObj;
+      convState.finalJsonString = str;
+      convEl.jsonOutput.value = str;
+      convEl.sizeBadge.textContent = `${(new Blob([str]).size / 1024).toFixed(1)} KB`;
+
+      const off = pages.length === 0;
+      convEl.openIn3DBtn.disabled = off;
+      convEl.copyBtn.disabled = off;
+      convEl.shareBtn.disabled = off;
+      convEl.downloadBtn.disabled = off;
+    }
+
+    async function runConvQueue() {
+      if (convState.isRunning) return;
+      convState.isRunning = true;
+      convState.isPaused = false;
+      convEl.startBtn.disabled = true;
+      convEl.pauseBtn.disabled = false;
+
+      let lastChapter = 'الفصل الأول';
+      for (let i = 0; i < convState.batches.length; i++) {
+        if (convState.isPaused) {
+          convEl.statusText.textContent = 'تم الإيقاف المؤقت وحفظ التقدم.';
+          break;
+        }
+        const batch = convState.batches[i];
+        if (batch.status === 'done') continue;
+
+        batch.status = 'processing';
+        convEl.statusText.textContent = `جاري معالجة الدفعة ${batch.index} من ${convState.batches.length}...`;
+        renderConvBatches();
+
+        const pages = [];
+        for (let p = batch.startPage; p <= batch.endPage; p++) {
+          let rawText = '';
+          if (convState.pdfDoc) {
+            const page = await convState.pdfDoc.getPage(p);
+            const tc = await page.getTextContent();
+            rawText = tc.items.map(it => it.str).join(' ');
+          } else if (convState.demoPages?.[p - 1]) {
+            rawText = convState.demoPages[p - 1];
+          }
+          const analyzed = analyzeConvPage(p, rawText, lastChapter);
+          lastChapter = analyzed.chapter;
+          const snap = await capturePdfPageSnapshot(p);
+          if (snap) analyzed.pageObj.blocks.push(snap);
+          pages.push(analyzed.pageObj);
+        }
+
+        await new Promise(r => setTimeout(r, 150));
+        batch.pages = pages;
+        batch.status = 'done';
+
+        try {
+          localStorage.setItem(CONV_STORAGE_KEY, JSON.stringify({
+            title: convEl.title.value,
+            lang: convEl.lang.value,
+            batchSize: convState.batchSize,
+            totalPages: convState.totalPages,
+            batches: convState.batches
+          }));
+        } catch (_) {}
+
+        renderConvBatches();
+        updateConvStats();
+      }
+
+      convState.isRunning = false;
+      convEl.pauseBtn.disabled = true;
+      const allDone = convState.batches.every(b => b.status === 'done');
+      convEl.startBtn.disabled = allDone;
+
+      if (allDone) {
+        convEl.statusText.textContent = 'اكتمل التحويل والدمج النهائي بنجاح!';
+        mergeConvBatches();
+        showToast('تم تحويل الكتاب ودمجه! اضغط "تشغيل في القارئ 3D فوراً".', 'success');
+      }
+    }
+
+    convEl.fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        convEl.fileLabel.textContent = `جاري قراءة: ${file.name}...`;
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        convState.pdfDoc = pdf;
+        convState.demoPages = null;
+        convEl.fileLabel.textContent = `${file.name} (${pdf.numPages} صفحة)`;
+        convEl.title.value = file.name.replace(/\.pdf$/i, '');
+        initConvBatches(pdf.numPages);
+        convEl.statusText.textContent = 'جاهز للتحويل. اضغط "بدء / استئناف".';
+      } catch (err) {
+        convEl.fileLabel.textContent = 'تعذر قراءة ملف PDF';
+        showToast('ملف PDF غير صالح أو محمي.', 'error');
+      }
+    });
+
+    convEl.demoBtn.addEventListener('click', () => {
+      const demo = [];
+      for (let i = 1; i <= 25; i++) {
+        const ch = i <= 10 ? 'الفصل الأول: أساسيات الحركة' : (i <= 20 ? 'الفصل الثاني: الطاقة' : 'الفصل الثالث: الضوء');
+        let txt = `${ch}\nالدرس ${i}: تطبيقات الفيزياء التفاعلية\nشرح مبسط للمفاهيم العلمية وحركة الأجسام في الفضاء ثلاثي الأبعاد.\n`;
+        if (i % 2 === 1) txt += `قانون الحركة (${i}): F = m × a\n`;
+        demo.push(txt);
+      }
+      convState.pdfDoc = null;
+      convState.demoPages = demo;
+      convEl.fileLabel.textContent = 'كتاب تجريبي (25 صفحة)';
+      initConvBatches(demo.length);
+      convEl.statusText.textContent = 'تم تجهيز 25 صفحة تجريبية.';
+    });
+
+    convEl.startBtn.addEventListener('click', runConvQueue);
+    convEl.pauseBtn.addEventListener('click', () => { convState.isPaused = true; convEl.pauseBtn.disabled = true; });
+    convEl.mergeBtn.addEventListener('click', () => { mergeConvBatches(); showToast('تم دمج الدفعات المنجزة.', 'success'); });
+
+    // الزر السحري: إرسال الكتاب المحوّل مباشرة إلى قارئ 3D دون الحاجة لتنزيل أو نقل ملفات!
+    convEl.openIn3DBtn.addEventListener('click', async () => {
+      if (!convState.finalBookObj) mergeConvBatches();
+      if (!convState.finalBookObj) return;
+      await ingestBookToReader(convState.finalBookObj);
+    });
+
+    convEl.copyBtn.addEventListener('click', async () => {
+      if (!convState.finalJsonString) return;
+      try { await navigator.clipboard.writeText(convState.finalJsonString); } catch (_) {
+        convEl.jsonOutput.select(); document.execCommand('copy');
+      }
+      showToast('تم نسخ كود JSON بنجاح!', 'success');
+    });
+
+    convEl.shareBtn.addEventListener('click', async () => {
+      if (!convState.finalJsonString) return;
+      const file = new File([new Blob([convState.finalJsonString], { type: 'application/json' })], 'book_final.json', { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'book_final.json' }); return; } catch (_) {}
+      }
+      convEl.downloadBtn.click();
+    });
+
+    convEl.downloadBtn.addEventListener('click', () => {
+      if (!convState.finalJsonString) return;
+      const blob = new Blob([convState.finalJsonString], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'book_final.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      showToast('تم إرسال book_final.json للتنزيل!', 'success');
+    });
+
+    document.getElementById('clearConverterStorageBtn').addEventListener('click', () => {
+      localStorage.removeItem(CONV_STORAGE_KEY);
+      convState.batches = [];
+      convState.totalPages = 0;
+      convState.finalJsonString = '';
+      convEl.jsonOutput.value = '';
+      convEl.batchesList.innerHTML = '<div class="text-center py-5 text-xs text-slate-500 bg-slate-950/60 rounded-xl border border-slate-800">تم تصفير الذاكرة</div>';
+      updateConvStats();
+      showToast('تم مسح تقدم المحوّل.', 'info');
+    });
+
+    // =========================================================
+    // 5. التشغيل الأولي للمنصة
+    // =========================================================
+    (async function initApp() {
+      await bookDB.open();
+
+      let embedded = null;
+      try {
+        const raw = document.getElementById('embeddedBookScript')?.textContent;
+        if (raw && raw.trim() !== 'null') embedded = JSON.parse(raw);
+      } catch (_) {}
+
+      if (embedded && embedded.standalone_book_app && Array.isArray(embedded.pages)) {
+        isStandaloneMode = true;
+        document.getElementById('mainNavTabs')?.remove();
+        document.getElementById('readerAuthorToolbar')?.remove();
+        document.getElementById('readerPasteDrawer')?.remove();
+        document.getElementById('savedBooksSection')?.remove();
+        document.getElementById('viewConverterSection')?.remove();
+
+        const meta = embedded.book_meta || {};
+        const bookId = `book_${(meta.title || 'book').slice(0, 24).replace(/\s+/g, '_')}_${embedded.pages.length}p`;
+        let existing = await bookDB.getBookMeta(bookId);
+        initThreeScene();
+        if (!existing) {
+          existing = await bookDB.saveBookInChunks(embedded);
+        }
+        await activateReaderBook(existing, 0);
+        return;
+      }
+
+      const existingBooks = await bookDB.listBooks();
+      if (existingBooks.length > 0) {
+        await activateReaderBook(existingBooks[0], 0);
+        initThreeScene();
+        applyThemeColor(existingBooks[0].themeColor);
+      } else {
+        await ingestBookToReader(SAMPLE_BOOK);
+        initThreeScene();
+        if (activeBookMeta) applyThemeColor(activeBookMeta.themeColor);
+      }
+    })();
+  </script>
 </body>
 </html>
