@@ -1,4 +1,4 @@
-package com.ofpdftojson.app
+package com.gharb.myapp
 
 import android.annotation.SuppressLint
 import android.app.Dialog

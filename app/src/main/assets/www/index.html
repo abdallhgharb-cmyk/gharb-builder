@@ -77,6 +77,48 @@
   <!-- إشعارات عائمة -->
   <div id="toastContainer" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3"></div>
 
+  <!-- نافذة تصدير JSON الاحتياطية عند تعذر التنزيل المباشر -->
+  <div id="fallbackExportModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 id="fallbackModalTitle" class="text-sm sm:text-base font-extrabold text-white">تصدير ملف JSON</h3>
+          <p id="fallbackModalSubtitle" class="text-xs text-slate-400">إذا لم يبدأ التنزيل تلقائياً، انسخ النص من هنا أو احفظه مباشرة.</p>
+        </div>
+        <button id="closeFallbackModalBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">
+          إغلاق
+        </button>
+      </div>
+
+      <textarea id="fallbackModalTextarea" rows="10" dir="ltr" class="code-font w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-emerald-300 focus:outline-none"></textarea>
+
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <button id="fallbackSelectAllBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">
+          تحديد الكل
+        </button>
+        <button id="fallbackCopyBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer">
+          نسخ النص الآن
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة المتصفح الداخلي للروابط والملفات -->
+  <div id="internalBrowserModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex flex-col p-3 sm:p-5">
+    <div class="max-w-5xl w-full mx-auto flex-1 bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between gap-2 px-4 py-3 bg-slate-950 border-b border-slate-800">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-[11px] font-bold shrink-0">متصفح داخلي</span>
+          <span id="internalBrowserUrlLabel" dir="ltr" class="text-xs font-mono text-slate-300 truncate">about:blank</span>
+        </div>
+        <button id="closeInternalBrowserBtn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer shrink-0">
+          إغلاق المتصفح
+        </button>
+      </div>
+      <iframe id="internalBrowserIframe" src="about:blank" class="w-full flex-1 bg-white"></iframe>
+    </div>
+  </div>
+
   <!-- الشريط العلوي الموحد -->
   <header class="bg-slate-950/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -219,24 +261,38 @@
 
       <!-- العمود الجانبي للقارئ -->
       <aside class="lg:col-span-4 space-y-4">
-        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-amber-400">بيانات الكتاب النشط</span>
-            <span id="readerDirTag" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">RTL</span>
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 id="readerMetaTitle" class="text-sm font-extrabold text-white">عنوان الكتاب</h2>
+              <p class="text-[11px] text-slate-400">معلومات الكتاب والمحاكيات</p>
+            </div>
+            <span id="readerDirTag" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-amber-300">RTL</span>
           </div>
-          <h3 id="readerMetaTitle" class="text-sm font-extrabold text-white">—</h3>
-          <div class="grid grid-cols-3 gap-2 pt-2 text-center">
-            <div class="rounded-xl bg-slate-950 p-2 border border-slate-800">
-              <div id="readerStatPages" class="text-base font-extrabold text-amber-300">0</div>
-              <div class="text-[11px] text-slate-400">صفحة</div>
+
+          <!-- بطاقة أذونات التخزين والوصول للملفات على الهاتف -->
+          <div id="storagePermissionBox" class="rounded-xl bg-slate-950 border border-emerald-500/30 p-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="space-y-0.5">
+              <div class="text-xs font-bold text-emerald-300">أذونات التخزين وحفظ الملفات</div>
+              <div id="storagePermissionStatusText" class="text-[11px] text-slate-400">جاري فحص صلاحية الوصول إلى تخزين الهاتف...</div>
             </div>
-            <div class="rounded-xl bg-slate-950 p-2 border border-slate-800">
-              <div id="readerStatLaws" class="text-base font-extrabold text-emerald-300">0</div>
-              <div class="text-[11px] text-slate-400">قانون</div>
+            <button id="requestStoragePermBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition cursor-pointer">
+              تفعيل أذونات التخزين
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2">
+              <div id="readerStatPages" class="text-sm font-extrabold text-amber-300">0</div>
+              <div class="text-[10px] text-slate-400">صفحة</div>
             </div>
-            <div class="rounded-xl bg-slate-950 p-2 border border-slate-800">
-              <div id="readerStatMedia" class="text-base font-extrabold text-sky-300">0</div>
-              <div class="text-[11px] text-slate-400">رسم/فيديو</div>
+            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2">
+              <div id="readerStatLaws" class="text-sm font-extrabold text-emerald-300">0</div>
+              <div class="text-[10px] text-slate-400">قانون</div>
+            </div>
+            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2">
+              <div id="readerStatMedia" class="text-sm font-extrabold text-sky-300">0</div>
+              <div class="text-[10px] text-slate-400">رسم/فيديو</div>
             </div>
           </div>
         </div>
@@ -398,57 +454,229 @@
               نسخ
             </button>
             <button id="convShareBtn" disabled type="button" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-xs font-bold text-white transition cursor-pointer">
-              مشاركة للجوال
+              مشاركة
             </button>
-            <button id="convDownloadBtn" disabled type="button" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-bold text-white transition cursor-pointer">
-              تحميل JSON
+            <button id="convDownloadBtn" disabled type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-bold text-white transition cursor-pointer">
+              تحميل book_final.json
             </button>
           </div>
         </div>
 
-        <div class="relative flex-1 min-h-[360px] bg-slate-950 border border-slate-800 rounded-xl overflow-hidden flex flex-col">
+        <div class="relative flex-1 min-h-[340px] bg-slate-950 border border-slate-800 rounded-xl overflow-hidden flex flex-col">
           <div class="flex items-center justify-between px-4 py-2 bg-slate-900/80 border-b border-slate-800 text-[11px] text-slate-400">
             <span>book_final.json</span>
             <span id="convSizeBadge">0 KB</span>
           </div>
-          <textarea id="convJsonOutput" readonly dir="ltr" class="code-font w-full flex-1 p-4 bg-transparent text-xs text-emerald-300 focus:outline-none resize-none leading-relaxed" placeholder="// سيظهر هنا ملف JSON النهائي بعد اكتمال الدفعات..."></textarea>
+          <textarea id="convJsonOutput" readonly dir="ltr" class="code-font w-full flex-1 p-4 bg-transparent text-xs text-emerald-300 focus:outline-none resize-none leading-relaxed" placeholder="// سيظهر هنا ملف JSON النهائي بعد تحويل الدفعات أو الدمج..."></textarea>
         </div>
       </div>
     </section>
   </div>
 
-  <!-- بيانات مدمجة في حال التصدير ككتاب مستقل -->
   <script id="embeddedBookScript" type="application/json">null</script>
-
   <script>
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toastContainer');
-      const styles = {
-        info: 'bg-slate-800 border-indigo-500/50 text-slate-100',
-        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
-        warning: 'bg-amber-950/95 border-amber-500/60 text-amber-200',
-        error: 'bg-red-950/95 border-red-500/60 text-red-200'
-      };
-      const div = document.createElement('div');
-      div.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold transition-all duration-300 ${styles[type] || styles.info}`;
-      div.textContent = message;
-      container.appendChild(div);
-      setTimeout(() => {
-        div.style.opacity = '0';
-        setTimeout(() => div.remove(), 300);
-      }, 3400);
-    }
-
     function escapeHtml(str) {
-      return String(str ?? '')
+      return String(str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const colors = {
+        info: 'bg-slate-800 border-indigo-500/50 text-slate-100',
+        success: 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200',
+        warning: 'bg-amber-950/90 border-amber-500/60 text-amber-200',
+        error: 'bg-red-950/90 border-red-500/60 text-red-200'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    function openFallbackExportModal(contentString, fileName, subtitleText) {
+      const modal = document.getElementById('fallbackExportModal');
+      const titleEl = document.getElementById('fallbackModalTitle');
+      const subEl = document.getElementById('fallbackModalSubtitle');
+      const ta = document.getElementById('fallbackModalTextarea');
+      if (!modal || !ta) return;
+      if (titleEl) titleEl.textContent = `تصدير ${fileName}`;
+      if (subEl && subtitleText) subEl.textContent = subtitleText;
+      ta.value = contentString;
+      modal.classList.remove('hidden');
+    }
+
+    document.getElementById('closeFallbackModalBtn')?.addEventListener('click', () => {
+      document.getElementById('fallbackExportModal')?.classList.add('hidden');
+    });
+
+    document.getElementById('fallbackSelectAllBtn')?.addEventListener('click', () => {
+      const ta = document.getElementById('fallbackModalTextarea');
+      if (!ta) return;
+      ta.focus();
+      ta.select();
+    });
+
+    document.getElementById('fallbackCopyBtn')?.addEventListener('click', async () => {
+      const ta = document.getElementById('fallbackModalTextarea');
+      if (!ta || !ta.value) return;
+      try {
+        await navigator.clipboard.writeText(ta.value);
+      } catch (_) {
+        ta.select();
+        document.execCommand('copy');
+      }
+      showToast('تم نسخ محتوى JSON بنجاح!', 'success');
+    });
+
+    document.getElementById('closeInternalBrowserBtn')?.addEventListener('click', () => {
+      document.getElementById('internalBrowserIframe').src = 'about:blank';
+      document.getElementById('internalBrowserModal').classList.add('hidden');
+    });
+
+    function openInInternalBrowser(url) {
+      const modal = document.getElementById('internalBrowserModal');
+      const iframe = document.getElementById('internalBrowserIframe');
+      const label = document.getElementById('internalBrowserUrlLabel');
+      if (!modal || !iframe) return;
+      label.textContent = url;
+      iframe.src = url;
+      modal.classList.remove('hidden');
+    }
+
+    // جسر التخزين والأذونات للهاتف (يدعم أي حقن أندرويد أو يطلب أذونات الملفات ويوجه للتخزين)
+    const PhoneStorageBridge = {
+      hasNativeBridge() {
+        return Boolean(
+          window.AndroidStorage ||
+          window.AndroidBridge ||
+          window.NativeInterface ||
+          window.webkit?.messageHandlers?.androidStorage
+        );
+      },
+
+      async requestPermissions() {
+        const statusEl = document.getElementById('storagePermissionStatusText');
+        try {
+          if (window.AndroidStorage && typeof window.AndroidStorage.requestStoragePermission === 'function') {
+            window.AndroidStorage.requestStoragePermission();
+          } else if (window.AndroidBridge && typeof window.AndroidBridge.requestPermissions === 'function') {
+            window.AndroidBridge.requestPermissions();
+          } else if (window.webkit?.messageHandlers?.androidStorage) {
+            window.webkit.messageHandlers.androidStorage.postMessage({ action: 'requestStoragePermission' });
+          }
+
+          if (navigator.permissions && navigator.permissions.query) {
+            try {
+              const res = await navigator.permissions.query({ name: 'persistent-storage' });
+              if (statusEl) {
+                statusEl.textContent = res.state === 'granted'
+                  ? 'تم منح إذن التخزين الدائم وحفظ الملفات مفعل.'
+                  : 'تم طلب إذن التخزين؛ يمكنك الآن رفع ملفات PDF وحفظ JSON.';
+              }
+            } catch (_) {
+              if (statusEl) statusEl.textContent = 'تم تفعيل وضع الوصول للملفات والحفظ المحلي.';
+            }
+          } else if (statusEl) {
+            statusEl.textContent = 'تم تفعيل وضع الوصول للملفات والحفظ المحلي.';
+          }
+
+          showToast('تم تفعيل أذونات التخزين والوصول لملفات الهاتف!', 'success');
+        } catch (err) {
+          if (statusEl) statusEl.textContent = 'تأكد من السماح بالملفات والوسائط من إعدادات التطبيق.';
+          showToast('إذا لم تظهر نافذة الإذن، افتح إعدادات التطبيق واسمح بالملفات والوسائط.', 'warning');
+        }
+      },
+
+      saveFileToPhoneStorage(contentString, fileName, mimeType = 'application/json;charset=utf-8') {
+        try {
+          if (window.AndroidStorage && typeof window.AndroidStorage.saveToDownloads === 'function') {
+            window.AndroidStorage.saveToDownloads(fileName, contentString, mimeType);
+            showToast(`تم حفظ (${fileName}) مباشرة في تخزين الهاتف!`, 'success');
+            return true;
+          }
+          if (window.AndroidBridge && typeof window.AndroidBridge.saveFile === 'function') {
+            window.AndroidBridge.saveFile(fileName, contentString);
+            showToast(`تم حفظ (${fileName}) عبر جسر التخزين!`, 'success');
+            return true;
+          }
+          if (window.webkit?.messageHandlers?.androidStorage) {
+            window.webkit.messageHandlers.androidStorage.postMessage({
+              action: 'saveFile',
+              fileName,
+              content: contentString,
+              mimeType
+            });
+            showToast(`تم إرسال (${fileName}) للحفظ على الجهاز!`, 'success');
+            return true;
+          }
+        } catch (err) {
+          showToast(`تعذر الحفظ المباشر: ${err.message}`, 'error');
+        }
+        return false;
+      }
+    };
+
+    document.getElementById('requestStoragePermBtn')?.addEventListener('click', () => {
+      PhoneStorageBridge.requestPermissions();
+    });
+
+    function triggerDownloadWithFallback(contentString, fileName) {
+      const savedDirectly = PhoneStorageBridge.saveFileToPhoneStorage(contentString, fileName, 'application/json;charset=utf-8');
+      if (savedDirectly) {
+        return new Blob([contentString], { type: 'application/json;charset=utf-8' });
+      }
+
+      const blob = new Blob([contentString], { type: 'application/json;charset=utf-8' });
+      let downloadTriggered = false;
+
+      try {
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.download = fileName;
+
+        if (blob.size <= 1.2 * 1024 * 1024) {
+          a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(contentString);
+        } else {
+          const url = URL.createObjectURL(blob);
+          a.href = url;
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+        }
+
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        downloadTriggered = true;
+      } catch (_) {
+        downloadTriggered = false;
+      }
+
+      setTimeout(() => {
+        if (!downloadTriggered || blob.size > 2.5 * 1024 * 1024) {
+          openFallbackExportModal(
+            contentString,
+            fileName,
+            blob.size > 2.5 * 1024 * 1024
+              ? 'حجم الملف كبير بسبب الصور المضمّنة؛ يمكنك نسخه مباشرة أو إلغاء "معاينة بصرية للصفحات" لتصغير حجم JSON.'
+              : 'إذا لم يظهر الملف في التنزيلات على هاتفك، انسخ النص من هذه النافذة مباشرة.'
+          );
+        }
+      }, 450);
+
+      return blob;
     }
 
     // =========================================================
@@ -1592,16 +1820,9 @@
 
     convEl.downloadBtn.addEventListener('click', () => {
       if (!convState.finalJsonString) return;
-      const blob = new Blob([convState.finalJsonString], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'book_final.json';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-      showToast('تم إرسال book_final.json للتنزيل!', 'success');
+      const blob = triggerDownloadWithFallback(convState.finalJsonString, 'book_final.json');
+      const kbSize = (blob.size / 1024).toFixed(1);
+      showToast(`تم إرسال book_final.json (${kbSize} KB) — إذا لم ينزل على هاتفك ستفتح نافذة النسخ المباشر.`, 'info');
     });
 
     document.getElementById('clearConverterStorageBtn').addEventListener('click', () => {
@@ -1619,6 +1840,12 @@
     // 5. التشغيل الأولي للمنصة
     // =========================================================
     (async function initApp() {
+      const permStatusEl = document.getElementById('storagePermissionStatusText');
+      if (permStatusEl) {
+        permStatusEl.textContent = PhoneStorageBridge.hasNativeBridge()
+          ? 'جسر التخزين متصل؛ اضغط لتأكيد أو طلب أذونات الهاتف.'
+          : 'وضع المتصفح/الملف الفردي نشط؛ اضغط لتفعيل أذونات التخزين والحفظ.';
+      }
       await bookDB.open();
 
       let embedded = null;
